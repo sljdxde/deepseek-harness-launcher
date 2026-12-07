@@ -354,7 +354,15 @@ serialTest('dailyMarketFeatured：推荐位按上海日期轮换头部候选', (
     '同一天推荐保持稳定',
   );
   assert.deepEqual(dailyMarketFeatured([]), []);
-  assert.deepEqual(dailyMarketFeatured(plugins.slice(0, 3)).map(plugin => plugin.id), ['plugin-0', 'plugin-1', 'plugin-2']);
+  assert.deepEqual(
+    dailyMarketFeatured(plugins, new Date('2024-01-02T00:30:00Z'), 'UTC').slice(0, 3).map(plugin => plugin.id),
+    ['plugin-4', 'plugin-5', 'plugin-6'],
+    '时区由调用方显式注入，测试不依赖运行机器',
+  );
+  assert.deepEqual(
+    dailyMarketFeatured(plugins.slice(0, 3), new Date('2024-01-01T00:00:00+08:00')).map(plugin => plugin.id),
+    ['plugin-1', 'plugin-2', 'plugin-0'],
+  );
 })
 
 serialTest('marketGroupOf：30+ 个原始分类折成 6 组，未命中的归 other', () => {

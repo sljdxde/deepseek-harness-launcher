@@ -4489,7 +4489,7 @@ export function marketCategoryLabel(id) {
  * 推荐位按上海时区的自然日轮换头部候选，同一天结果稳定，跨天一定会换。
  * 轮换而不是随机：刷新面板、换筛选条件后仍能复现同一份当日推荐。
  */
-export function dailyMarketFeatured(plugins, now = new Date()) {
+export function dailyMarketFeatured(plugins, now = new Date(), timeZone = 'Asia/Shanghai') {
   const candidates = (Array.isArray(plugins) ? plugins : [])
     .filter(plugin => plugin)
     .sort((left, right) => (right.downloads || 0) - (left.downloads || 0))
@@ -4497,7 +4497,7 @@ export function dailyMarketFeatured(plugins, now = new Date()) {
   if (candidates.length === 0) return [];
 
   const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
