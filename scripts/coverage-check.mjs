@@ -39,11 +39,13 @@ const TARGETS = [
   'Plugins/DSHArchiveManager/lib/index.js',
   'Plugins/DSHArchiveManager/client/client.js',
   'Plugins/DSHChinaMirror/lib/index.js',
+  'Plugins/DSHUIEnhanced/lib/index.js',
+  'Plugins/DSHUIEnhanced/client/client.js',
 ];
 
 const THRESHOLD = Number(process.env.COV_THRESHOLD || 100);
 
-const pluginDirs = ['DSHPluginManager', 'DSHArchiveManager', 'DSHChinaMirror'];
+const pluginDirs = ['DSHPluginManager', 'DSHArchiveManager', 'DSHChinaMirror', 'DSHUIEnhanced'];
 const testFiles = [];
 for (const plugin of pluginDirs) {
   const dir = join(pluginsDir, plugin);

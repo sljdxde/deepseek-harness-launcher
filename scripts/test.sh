@@ -309,6 +309,13 @@ if ! diff -rq -x test "$ROOT/Plugins/DSHChinaMirror" "$ROOT/windows/internal/ass
   echo "windows/internal/assets/plugins/DSHChinaMirror 与 Plugins/DSHChinaMirror 不同步" >&2
   exit 1
 fi
+if ! diff -rq -x test "$ROOT/Plugins/DSHUIEnhanced" "$ROOT/windows/internal/assets/plugins/DSHUIEnhanced" >/dev/null; then
+  echo "windows/internal/assets/plugins/DSHUIEnhanced 与 Plugins/DSHUIEnhanced 不同步" >&2
+  exit 1
+fi
+for plugin_file in DSHArchiveManager/cordis.patch.yml DSHPluginManager/lib/index.js; do
+  cmp "$ROOT/Plugins/$plugin_file" "$ROOT/windows/internal/assets/plugins/$plugin_file"
+done
 # 插件管理器与镜像插件的耦合只允许「状态文件 + 规则表」这一条协议：
 # 管理器读 /dsh-china-mirror/state 并用 table 做前缀替换，镜像插件不 import 管理器。
 rg -Fq "'/dsh-china-mirror/state'" "$ROOT/Plugins/DSHPluginManager/lib/index.js" "$ROOT/Plugins/DSHChinaMirror/lib/index.js"
@@ -1053,7 +1060,7 @@ else
   test -f "$ROOT/build/Deepseek Harness Launcher.app/Contents/Resources/menubar-creature.png"
   # 发布包必须带齐三个内置插件的运行时文件，但不能把仓库里的 test/ 与空的
   # Sources/ 占位目录一起签进去。查产物本身，不查脚本里有没有写 --exclude。
-  for plugin in DSHArchiveManager DSHPluginManager DSHSessionNotify; do
+  for plugin in DSHArchiveManager DSHPluginManager DSHSessionNotify DSHUIEnhanced; do
     plugin_dir="$ROOT/build/Deepseek Harness Launcher.app/Contents/Resources/$plugin"
     test -f "$plugin_dir/package.json"
     test -f "$plugin_dir/cordis.patch.yml"

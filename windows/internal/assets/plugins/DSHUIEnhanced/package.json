@@ -1,0 +1,25 @@
+{
+  "name": "dsh-ui-enhanced",
+  "version": "2.10.13",
+  "private": true,
+  "description": "DSH 界面增强（内置）：侧边栏、对话背景、技能与 MCP 管理入口",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}

@@ -2,6 +2,9 @@ window.__ModuleLoader__.load({ id: "dsh-archive-manager", factory: (require) => 
   const React = require('react')
   const h = React.createElement
   const NS = 'dsh-archive-manager'
+  const PAGE_SIZE = 10
+  const titleOrder = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' }).compare
+  const categories = ['会话归档', '任务归档', '回收站']
   /* 视觉语言与插件中心（方案 B）一致：页头（标题 + 数量 + 搜索）→ 工具栏
      （全选 / 已选计数 / 还原选中 / 删除选中）→ 单容器行列表（复选框 + 图标块 +
      标题 + 元信息 + 右侧「还原」胶囊 / 危险文字按钮）→ 就地删除确认 → 空态。
@@ -66,7 +69,41 @@ window.__ModuleLoader__.load({ id: "dsh-archive-manager", factory: (require) => 
 .dsh-archive-confirm-actions button{border:0;border-radius:7px;cursor:pointer;font:inherit;font-size:13px;line-height:20px;padding:5px 14px}
 .dsh-archive-confirm-cancel{background:var(--dsw-alias-button-ghost-fill);color:var(--dsw-alias-label-primary)}
 .dsh-archive-confirm-delete{background:var(--dsw-alias-state-error-primary);color:#fff}
-.dsh-archive-confirm-actions button:disabled{cursor:not-allowed;opacity:.5}`
+.dsh-archive-confirm-actions button:disabled{cursor:not-allowed;opacity:.5}
+/* 宿主主区使用独立二级导航，详情使用浏览器顶层弹窗。 */
+.dsh-archive-modal.dsh-archive-page{--pm-accent:var(--dsw-alias-state-business-primary);position:relative;inset:auto;transform:none;display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;width:100%;max-width:none;height:100%;max-height:none;box-sizing:border-box;border:0;border-radius:0;box-shadow:none;padding:0;overflow:hidden;z-index:auto}
+.dsh-archive-page .dsh-archive-body{padding:28px 32px;overflow:auto;scrollbar-gutter:stable}
+.dsh-archive-nav{display:flex;flex-direction:column;gap:6px;padding:20px 12px;border-inline-end:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}
+.dsh-archive-nav button{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:40px;text-align:start}
+.dsh-archive-nav button[aria-current=page]{font-weight:650;background:var(--dsw-alias-button-ghost-active-fill);color:var(--pm-accent)}
+.dsh-archive-body{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+.dsh-archive-body .dsh-archive-list,.dsh-archive-body .dsh-archive-confirm{flex:none}
+.dsh-archive-page .dsh-archive-head h2{font-size:24px}
+.dsh-archive-order{font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;min-height:30px}
+.dsh-archive-title-button{background:none;border:0;padding:0;max-width:100%;cursor:pointer;text-align:start;font-family:inherit}
+.dsh-archive-title-button:hover{text-decoration:underline}
+.dsh-archive-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.dsh-archive-page .dsh-archive-row{box-sizing:border-box;min-height:76px}
+.dsh-archive-page :is(.dsh-archive-select-all,.dsh-archive-row) input[type=checkbox]{width:17px;height:17px}
+.dsh-archive-detail{box-sizing:border-box;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+.dsh-archive-detail::backdrop{background:rgba(15,18,24,.38)}
+.dsh-archive-detail header,.dsh-archive-detail footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dsh-archive-detail h3,.dsh-archive-detail dd{margin:0;overflow-wrap:anywhere}
+.dsh-archive-detail dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:9px 16px}
+.dsh-archive-detail dt{color:var(--dsw-alias-label-secondary)}
+:is(.dsh-archive-modal,.dsh-archive-detail) :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+@media(max-width:820px){
+  .dsh-archive-modal.dsh-archive-page{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .dsh-archive-nav{flex-direction:row;overflow:auto;padding:8px;border-inline-end:0;border-block-end:1px solid var(--dsw-alias-border-l2)}
+  .dsh-archive-nav button{flex:auto;white-space:nowrap}
+  .dsh-archive-page .dsh-archive-body{padding:18px 12px}
+}
+@media(max-width:480px){
+  .dsh-archive-row{gap:6px;padding-inline:8px}
+  .dsh-archive-row .dsh-archive-icon{display:none}
+  .dsh-archive-row-restore,.dsh-archive-row-delete{padding-inline:6px}
+  .dsh-archive-find{margin-inline-start:0;width:auto;flex:1 1 140px}
+}`
 
   function ensureStyles() {
     if (document.getElementById(NS + '-style')) return
@@ -126,38 +163,103 @@ window.__ModuleLoader__.load({ id: "dsh-archive-manager", factory: (require) => 
     const [busy, setBusy] = React.useState(false)
     const [error, setError] = React.useState('')
     const [query, setQuery] = React.useState('')
+    const [sort, setSort] = React.useState('archive')
+    const [page, setPage] = React.useState(1)
+    const [category, setCategory] = React.useState(0)
+    const [detail, setDetail] = React.useState(null)
+    const [loading, setLoading] = React.useState(true)
+    const [loadError, setLoadError] = React.useState('')
+    const [warning, setWarning] = React.useState('')
     const selectAllRef = React.useRef(null)
-    const load = () => fetch('/dsh-archive-manager/archives', { cache: 'no-store' })
-      .then(r => r.json()).then(v => { if (v.error) throw Error(v.error); setItems(v.items || []); setSelectedIds([]); setError('') })
-      .catch(e => setError(String(e.message || e)))
-    React.useEffect(() => { if (open) load() }, [open])
-    React.useEffect(() => {
-      if (selectAllRef.current) selectAllRef.current.indeterminate = selectedIds.length > 0 && selectedIds.length < items.length
-    }, [items.length, selectedIds.length])
+    const detailRef = React.useRef(null)
+    const openerRef = React.useRef(null)
+    const searchRef = React.useRef(null)
 
-    // 本地搜索：按标题 / 工作区过滤（数据量小，不发请求）。
+    async function readResponse(response) {
+      if (response.status === 401 || response.status === 403) throw Error('当前连接没有归档管理权限。')
+      const value = await response.json()
+      if (value.error || !response.ok) throw Error(value.error || `归档请求失败（HTTP ${response.status}）`)
+      return value
+    }
+
+    function load() {
+      setLoading(true)
+      setLoadError('')
+      return fetch('/dsh-archive-manager/archives', { cache: 'no-store' })
+        .then(readResponse)
+        .then(value => { setItems(value.items || []); setSelectedIds([]); setError('') })
+        .catch(error => setLoadError(String(error.message || error)))
+        .finally(() => setLoading(false))
+    }
+    React.useEffect(() => { if (open) load() }, [open])
+
     const term = query.trim().toLowerCase()
-    const visible = term
+    const matches = term
       ? items.filter(item => `${item.title} ${item.workspace}`.toLowerCase().includes(term))
       : items
+    const results = sort === 'archive' ? matches : [...matches].sort((left, right) =>
+      sort === 'title-asc' ? titleOrder(left.title, right.title) : titleOrder(right.title, left.title))
+    const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE))
+    const currentPage = Math.min(page, pages)
+    const visible = results.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
     const allSelected = visible.length > 0 && visible.every(item => selectedIds.includes(item.id))
+    const someSelected = visible.some(item => selectedIds.includes(item.id))
+    React.useEffect(() => {
+      if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected && !allSelected
+    }, [someSelected, allSelected])
+    React.useEffect(() => { if (page !== currentPage) setPage(currentPage) }, [page, currentPage])
+
+    function changePage(next) {
+      setConfirmIds(null)
+      setSelectedIds([])
+      setPage(next)
+    }
+
+    function openDetail(item, event) {
+      openerRef.current = event.currentTarget
+      setError('')
+      setDetail(item)
+    }
+    function closeDetail(removed = false) {
+      detailRef.current?.close()
+      setDetail(null)
+      const opener = openerRef.current
+      if (!removed && opener?.isConnected) opener.focus()
+      else searchRef.current?.focus()
+    }
+    function mountDetail(node) {
+      detailRef.current = node
+      if (node && !node.open) node.showModal()
+    }
+
     const toggle = (id) => setSelectedIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
     const toggleAll = () => setSelectedIds(allSelected ? [] : visible.map(item => item.id))
     const requestDelete = (ids) => { if (ids.length > 0) { setError(''); setConfirmIds(ids) } }
     const confirmDelete = () => {
       // 确认块只在 confirmIds 非空时渲染（requestDelete 也只收非空列表），
       // 所以这里不需要再判空。
-      setBusy(true)
+      setBusy(true); setError(''); setWarning('')
       fetch('/dsh-archive-manager/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionIds: confirmIds }) })
-        .then(r => r.json()).then(v => { if (v.error) throw Error(v.error); setItems(current => current.filter(x => !confirmIds.includes(x.id))); setSelectedIds(current => current.filter(x => !confirmIds.includes(x))); setConfirmIds(null) })
+        .then(readResponse).then(value => {
+          const removed = new Set(value.deleted ?? confirmIds)
+          setItems(current => current.filter(item => !removed.has(item.id)))
+          setSelectedIds([])
+          setConfirmIds(null)
+          if (value.cleanupPending) setWarning('会话已从列表移除，磁盘清理尚未完成。')
+        })
         .catch(e => setError(String(e.message || e))).finally(() => setBusy(false))
     }
     const restore = (ids) => {
       const list = Array.isArray(ids) ? ids : [ids]
       if (!list.length) return
-      setBusy(true); setError('')
+      setBusy(true); setError(''); setWarning('')
       fetch('/dsh-archive-manager/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionIds: list }) })
-        .then(r => r.json()).then(v => { if (v.error) throw Error(v.error); setItems(current => current.filter(x => !list.includes(x.id))); setSelectedIds(current => current.filter(x => !list.includes(x))) })
+        .then(readResponse).then(() => {
+          const restored = new Set(items.filter(item => list.includes(item.id)).flatMap(item => item.tree ?? [item.id]))
+          setItems(current => current.filter(item => !restored.has(item.id)))
+          setSelectedIds([])
+          if (detail) closeDetail(true)
+        })
         .catch(e => setError(String(e.message || e))).finally(() => setBusy(false))
     }
 
@@ -170,45 +272,97 @@ window.__ModuleLoader__.load({ id: "dsh-archive-manager", factory: (require) => 
           h('input', { type: 'checkbox', checked: selectedIds.includes(item.id), onChange: () => toggle(item.id), 'aria-label': `选择 ${item.title}` }),
           h('span', { className: 'dsh-archive-icon' }, icon('archive', 17)),
           h('div', { className: 'dsh-archive-row-main' },
-            h('div', { className: 'dsh-archive-row-title' }, item.title),
+            h('button', {
+              type: 'button', className: 'dsh-archive-row-title dsh-archive-title-button',
+              title: item.title, disabled: busy, onClick: event => openDetail(item, event),
+            }, item.title),
             h('div', { className: 'dsh-archive-meta' },
               h('span', null, item.workspace),
               h('span', { className: 'sep' }, '·'),
-              h('span', null, `${item.descendants} 个后代`))),
+              h('span', null, item.descendants == null ? '后代数未记录' : `${item.descendants} 个后代`))),
           h('button', { className: 'dsh-archive-row-restore', disabled: busy, onClick: () => restore(item.id), title: '取消归档，回到会话列表' }, '还原'),
           h('button', { className: 'dsh-archive-row-delete', disabled: busy, onClick: () => requestDelete([item.id]) }, '删除'))))
 
     const close = () => { if (onClose) onClose(); else setOpen(false) }
     const confirmItems = items.filter(item => confirmIds?.includes(item.id))
+    // 服务端的 tree 包含当前会话本身和后代，合并后再计数，避免重复计算嵌套会话。
+    const affectedCount = confirmItems.every(item => Array.isArray(item.tree))
+      ? new Set(confirmItems.flatMap(item => item.tree)).size
+      : confirmItems.reduce((sum, item) => sum + (item.descendants ?? 0) + 1, 0)
+    const toolbar = h('div', { className: 'dsh-archive-toolbar' },
+      h('label', { className: 'dsh-archive-select-all' },
+        h('input', { ref: selectAllRef, type: 'checkbox', checked: allSelected, onChange: toggleAll,
+          disabled: visible.length === 0 || busy, 'aria-label': allSelected ? '取消全选' : '全选' }),
+        h('span', null, '全选本页')),
+      h('span', { className: 'dsh-archive-toolbar-meta' }, selectedIds.length ? `已选 ${selectedIds.length} 个` : ''),
+      h('button', { className: 'dsh-archive-tool dsh-archive-tool-primary', onClick: () => restore(selectedIds), disabled: selectedIds.length === 0 || busy }, `还原选中${selectedIds.length ? ` (${selectedIds.length})` : ''}`),
+      h('button', { className: 'dsh-archive-tool dsh-archive-tool-danger', onClick: () => requestDelete(selectedIds), disabled: selectedIds.length === 0 || busy }, `删除选中${selectedIds.length ? ` (${selectedIds.length})` : ''}`))
+    const confirmation = confirmIds && h('div', { className: 'dsh-archive-confirm' },
+      h('div', { className: 'dsh-archive-confirm-title' }, `确认删除 ${confirmIds.length} 个归档会话？`),
+      h('div', { className: 'dsh-archive-confirm-copy' },
+        `将永久删除所选会话及其后代（共 ${affectedCount} 个会话），此操作无法撤销。`,
+        h('ul', null, confirmItems.map(item => h('li', { key: item.id }, item.title)))),
+      h('div', { className: 'dsh-archive-confirm-actions' },
+        h('button', { className: 'dsh-archive-confirm-cancel', onClick: () => setConfirmIds(null), disabled: busy }, '取消'),
+        h('button', { className: 'dsh-archive-confirm-delete', onClick: confirmDelete, disabled: busy }, busy ? '删除中…' : '确认删除')))
+    const content = h('div', { className: 'dsh-archive-body' },
+      h('header', { className: 'dsh-archive-head' },
+        h('h2', null, autoOpen ? categories[category] : '归档管理'),
+        category === 0 && h(React.Fragment, null,
+          !loading && !loadError && h('span', { className: 'dsh-archive-count' }, `${items.length} 个归档会话${term ? ` · 匹配 ${results.length} 个` : ''}`),
+          h('label', { className: 'dsh-archive-find' }, icon('search', 13),
+            h('input', { ref: searchRef, type: 'search', placeholder: '搜索标题或工作区…', value: query,
+              readOnly: busy, onChange: event => { setQuery(event.target.value); changePage(1) }, 'aria-label': '搜索归档会话' })),
+          h('select', { className: 'dsh-archive-order', value: sort, disabled: busy, 'aria-label': '排序',
+            onChange: event => { setSort(event.target.value); changePage(1) } },
+          h('option', { value: 'archive' }, '归档顺序'), h('option', { value: 'title-asc' }, '标题升序'),
+          h('option', { value: 'title-desc' }, '标题降序'))),
+        h('button', { type: 'button', className: autoOpen ? 'dsh-archive-tool' : 'dsh-archive-close',
+          onClick: () => !busy && close(), 'aria-label': autoOpen ? '返回会话' : '关闭' }, autoOpen ? '返回' : '×')),
+      category === 0 ? h(React.Fragment, null,
+        loading && h('p', { role: 'status' }, '正在加载归档…'),
+        loadError && h(React.Fragment, null,
+          h('p', { className: 'dsh-archive-error', role: 'alert' }, loadError),
+          h('button', { type: 'button', className: 'dsh-archive-tool', onClick: load }, '重试')),
+        !loading && !loadError && h(React.Fragment, null, toolbar, confirmation, rows,
+          pages > 1 && h('div', { className: 'dsh-archive-footer', 'aria-label': '归档分页' },
+            h('button', { type: 'button', className: 'dsh-archive-tool', disabled: busy || currentPage === 1,
+              onClick: () => changePage(currentPage - 1) }, '上一页'),
+            h('span', { role: 'status' }, `第 ${currentPage} / ${pages} 页`),
+            h('button', { type: 'button', className: 'dsh-archive-tool', disabled: busy || currentPage === pages,
+              onClick: () => changePage(currentPage + 1) }, '下一页'))),
+        !detail && error && h('div', { className: 'dsh-archive-error', role: 'alert' }, error),
+        warning && h('p', { role: 'status' }, warning))
+        : h('p', { role: 'status' }, category === 1 ? '当前 DSH 尚无任务归档记录接口。' : '当前 DSH 尚无可还原的回收站接口。'))
+
     return h(React.Fragment, null,
       !autoOpen && h('button', { type: 'button', className: wide === false ? 'dsh-archive-trigger dsh-archive-trigger-rail' : 'dsh-archive-trigger', onClick: () => setOpen(true), title: '归档管理', 'aria-label': '归档管理' },
         h('span', { className: 'dsh-archive-trigger-icon', 'aria-hidden': true }), wide && h('span', null, '归档')),
       open && h(React.Fragment, null,
-        h('div', { className: 'dsh-archive-backdrop', onClick: () => !busy && close() }),
-        h('div', { className: 'dsh-archive-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': '归档管理' },
-          h('div', { className: 'dsh-archive-head' },
-            h('h2', null, '归档管理'),
-            h('span', { className: 'dsh-archive-count' }, items.length > 0
-              ? `${items.length} 个归档会话${term ? ` · 匹配 ${visible.length} 个` : ''}`
-              : '0 个归档会话'),
-            h('label', { className: 'dsh-archive-find' }, icon('search', 13),
-              h('input', { placeholder: '搜索标题或工作区…', value: query, onChange: e => setQuery(e.target.value), 'aria-label': '搜索归档会话' })),
-            h('button', { className: 'dsh-archive-close', onClick: () => !busy && close(), 'aria-label': '关闭' }, '×')),
-          h('div', { className: 'dsh-archive-toolbar' },
-            h('label', { className: 'dsh-archive-select-all' },
-              h('input', { ref: selectAllRef, type: 'checkbox', checked: allSelected, onChange: toggleAll, disabled: visible.length === 0 || busy, 'aria-label': allSelected ? '取消全选' : '全选' }),
-              h('span', null, '全选')),
-            h('span', { className: 'dsh-archive-toolbar-meta' }, selectedIds.length ? `已选 ${selectedIds.length} 个` : ''),
-            h('button', { className: 'dsh-archive-tool dsh-archive-tool-primary', onClick: () => restore(selectedIds), disabled: selectedIds.length === 0 || busy }, `还原选中${selectedIds.length ? ` (${selectedIds.length})` : ''}`),
-            h('button', { className: 'dsh-archive-tool dsh-archive-tool-danger', onClick: () => requestDelete(selectedIds), disabled: selectedIds.length === 0 || busy }, `删除选中${selectedIds.length ? ` (${selectedIds.length})` : ''}`)),
-          error && h('div', { className: 'dsh-archive-error' }, error),
-          confirmIds && h('div', { className: 'dsh-archive-confirm' },
-            h('div', { className: 'dsh-archive-confirm-title' }, `确认删除 ${confirmIds.length} 个归档会话？`),
-            h('div', { className: 'dsh-archive-confirm-copy' }, `将永久删除所选会话及其后代（共 ${confirmItems.reduce((sum, item) => sum + item.descendants + 1, 0)} 个会话），此操作无法撤销。`),
-            h('div', { className: 'dsh-archive-confirm-actions' },
-              h('button', { className: 'dsh-archive-confirm-cancel', onClick: () => setConfirmIds(null), disabled: busy }, '取消'),
-              h('button', { className: 'dsh-archive-confirm-delete', onClick: confirmDelete, disabled: busy }, busy ? '删除中…' : '确认删除'))),
-          rows)))
+        !autoOpen && h('div', { className: 'dsh-archive-backdrop', onClick: () => !busy && close() }),
+        h('section', { className: autoOpen ? 'dsh-archive-modal dsh-archive-page' : 'dsh-archive-modal',
+          role: autoOpen ? 'region' : 'dialog', 'aria-modal': autoOpen ? undefined : true, 'aria-label': '归档管理' },
+          autoOpen && h('nav', { className: 'dsh-archive-nav', 'aria-label': '归档分类' },
+            categories.map((label, index) => h('button', { key: label, type: 'button', className: 'dsh-archive-tool',
+              'aria-current': category === index ? 'page' : undefined, disabled: busy,
+              onClick: () => { setCategory(index); changePage(1) } },
+              label, index === 0 && !loading && !loadError ? h('span', { 'aria-hidden': 'true' }, items.length) : null))),
+          content),
+        detail && h('dialog', { ref: mountDetail, className: 'dsh-archive-detail', 'aria-labelledby': 'dsh-archive-detail-title',
+          onCancel: event => { event.preventDefault(); if (!busy) closeDetail() } },
+          h('header', null,
+            h('h3', { id: 'dsh-archive-detail-title' }, detail.title),
+            h('button', { type: 'button', className: 'dsh-archive-close', disabled: busy, 'aria-label': '关闭详情', onClick: () => closeDetail() }, '×')),
+          h('dl', null,
+            h('dt', null, '工作区'), h('dd', null, detail.workspace),
+            h('dt', null, '目录'), h('dd', null, detail.cwd || '未记录'),
+            h('dt', null, '归档时间'), h('dd', null, '未记录'),
+            h('dt', null, '后代数'), h('dd', null, detail.descendants ?? '未记录')),
+          error && h('p', { className: 'dsh-archive-error', role: 'alert' }, error),
+          h('footer', null,
+            h('button', { type: 'button', className: 'dsh-archive-row-restore', disabled: busy, onClick: () => restore(detail.id) }, '还原会话'),
+            h('button', { type: 'button', className: 'dsh-archive-row-delete', disabled: busy,
+              onClick: () => { closeDetail(); requestDelete([detail.id]) } }, '删除会话')))))
   }
 
   function apply(ctx) {

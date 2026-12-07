@@ -84,7 +84,7 @@ Push-Location $winDir
 # instead of syncing it from Plugins/ — until the Windows side follows suit.
 $pluginsOut = Join-Path $winDir "internal\assets\plugins"
 New-Item $pluginsOut -ItemType "Directory" -Force | Out-Null
-foreach ($name in @("DSHArchiveManager", "DSHPluginManager", "DSHSessionNotify", "DSHInterruptedDot", "DSHChinaMirror")) {
+foreach ($name in @("DSHArchiveManager", "DSHPluginManager", "DSHSessionNotify", "DSHUIEnhanced", "DSHInterruptedDot", "DSHChinaMirror")) {
     $src = Join-Path $repoRoot "Plugins\$name"
     $dst = Join-Path $pluginsOut $name
     Remove-Item $dst -Recurse -Force -ErrorAction SilentlyContinue

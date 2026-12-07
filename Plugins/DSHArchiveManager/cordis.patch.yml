@@ -7,3 +7,6 @@
 - insert:
     - id: dsh-session-notify
       name: 'dsh-session-notify'
+- insert:
+    - id: dsh-ui-enhanced
+      name: 'dsh-ui-enhanced'

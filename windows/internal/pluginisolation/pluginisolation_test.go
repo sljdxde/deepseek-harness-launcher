@@ -9,7 +9,28 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sljdxde/deepseek-harness-launcher/windows/internal/assets"
 )
+
+func TestEmbeddedBasePatchLoadsUIEnhanced(t *testing.T) {
+	pluginsRoot := t.TempDir()
+	if err := assets.ExtractAll(pluginsRoot); err != nil {
+		t.Fatal(err)
+	}
+	base, _, _, _ := StageBootPatches(pluginsRoot, t.TempDir(), false)
+	patch, err := os.ReadFile(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(patch), "- id: dsh-ui-enhanced\n") != 1 {
+		t.Fatal("embedded base patch must load dsh-ui-enhanced once")
+	}
+	style, err := os.ReadFile(filepath.Join(pluginsRoot, "DSHUIEnhanced", "client", "host.css"))
+	if err != nil || len(style) == 0 {
+		t.Fatalf("embedded stylesheet is unavailable: %v", err)
+	}
+}
 
 func disabled(bundle string, rowIDs ...string) DisabledPlugin {
 	return DisabledPlugin{Bundle: bundle, RowIDs: rowIDs, DisabledAt: "2026-11-11T00:00:00Z"}

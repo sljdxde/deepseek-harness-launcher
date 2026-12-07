@@ -274,7 +274,7 @@ test('pruneSourceBackups 顺手清掉中断留下的 .staged-* 副本', async ()
 // 用例组：必需组件不许被拆 + 状态文件原子写
 // ---------------------------------------------------------------------------
 
-for (const name of ['dsh-plugin-manager', 'dsh-archive-manager', 'dsh-session-notify']) {
+for (const name of ['dsh-plugin-manager', 'dsh-archive-manager', 'dsh-session-notify', 'dsh-ui-enhanced']) {
   test(`内置插件 ${name} 不许卸载`, async () => {
     await withProfile('dsh-ms-protect-', async () => {
       const result = await uninstallPlugin(name);
@@ -288,6 +288,7 @@ test('清理坏安装不许拆掉 dsh 必需组件', async () => {
   await withProfile('dsh-ms-protect-core-', async () => {
     await assert.rejects(() => cleanupBrokenPlugin('@deepseek-ai/dsh-web-app'), /必需组件/);
     await assert.rejects(() => cleanupBrokenPlugin('dsh-plugin-manager'), /必需组件/);
+    await assert.rejects(() => cleanupBrokenPlugin('dsh-ui-enhanced'), /必需组件/);
   });
 });
 

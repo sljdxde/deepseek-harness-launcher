@@ -73,7 +73,7 @@ function isAbsolutePath(value) {
   return text.startsWith('/');
 }
 /** Bundle the launcher ships with; symlink targets contain one of these names. */
-const BUNDLED_MARKERS = ['DSHArchiveManager', 'DSHPluginManager', 'DSHSessionNotify', 'DSHInterruptedDot', 'DSHChinaMirror', 'DSHSidebarDeck'];
+const BUNDLED_MARKERS = ['DSHArchiveManager', 'DSHPluginManager', 'DSHSessionNotify', 'DSHUIEnhanced', 'DSHInterruptedDot', 'DSHChinaMirror', 'DSHSidebarDeck'];
 /**
  * 启动器自己管理的内置插件，**不出现在插件管理里**。
  *
@@ -204,7 +204,7 @@ function markCoreLayer(result) {
  * 卸掉 dsh-plugin-manager 等于把插件管理界面自己拆了，之后再也无法从界面恢复。
  * 客户端按钮只是 gating，真正的拦截必须放在服务端这一层。
  */
-const PROTECTED_PLUGINS = new Set(['dsh-plugin-manager', 'dsh-archive-manager', 'dsh-session-notify']);
+const PROTECTED_PLUGINS = new Set(['dsh-plugin-manager', 'dsh-archive-manager', 'dsh-session-notify', 'dsh-ui-enhanced']);
 
 /**
  * 可在插件管理面板里「停用」的插件不能包含这三类：
