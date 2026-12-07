@@ -2572,7 +2572,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
       : null
 
     // ── 发现页：推荐位 + 双榜（右列）+ 分类筛选 + 卡片栅格 + sticky 手动安装行 ──
-    // 推荐位从服务端的「下载最多前 5」里挑第一个未安装的；两榜直接用服务端榜单。
+    // 服务端已按当日轮换 featured；客户端只挑第一个未安装项，两榜仍直接用服务端榜单。
     const heroCandidates = marketFeatured.filter(p => p && !isInstalledPlugin(p) && !installStatus[p.id])
     const hero = heroCandidates[0] || marketFeatured[0] || null
     const topDownloads = marketTopDownloads
@@ -2931,7 +2931,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     // 发现页首屏：推荐位 + 双榜 + 分类条 + 分区（搜索时退化成扁平结果）。
     const discoverAllView = h(React.Fragment, null,
       h('div', { className: 'dsh-pm-mainhead' },
-        h('h2', null, '本周推荐'), h('span', { className: 'date' }, '每周日更新推荐位'),
+        h('h2', null, '今日推荐'), h('span', { className: 'date' }, '每天更新推荐位'),
         h('span', { style: { flex: 1 } }),
         refreshing ? h('span', { className: 'dsh-pm-footnote' }, '刷新中…') : null,
         h('button', { className: 'dsh-pm-tool', disabled: refreshing, onClick: refreshMarket, title: '重新拉取全部插件源的索引', 'aria-label': '刷新市场' }, icon('refresh', 13))),

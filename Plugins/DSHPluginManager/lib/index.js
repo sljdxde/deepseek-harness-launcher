@@ -4422,6 +4422,8 @@ const MARKET_PAGE_MAX = 200;
 /** 发现页首屏的分区数量与每区卡片数（3 列 × 2 整行）。 */
 const MARKET_SECTION_CATEGORIES = 3;
 const MARKET_SECTION_CARDS = 6;
+const MARKET_FEATURED_POOL_SIZE = 20;
+const MARKET_FEATURED_COUNT = 5;
 
 /**
  * 分类归并（v3.1）：社区清单有 30+ 个英文分类，用户明确「不需要这么多分类」。
@@ -4484,6 +4486,31 @@ export function marketCategoryLabel(id) {
 }
 
 /**
+ * 推荐位按上海时区的自然日轮换头部候选，同一天结果稳定，跨天一定会换。
+ * 轮换而不是随机：刷新面板、换筛选条件后仍能复现同一份当日推荐。
+ */
+export function dailyMarketFeatured(plugins, now = new Date()) {
+  const candidates = (Array.isArray(plugins) ? plugins : [])
+    .filter(plugin => plugin)
+    .sort((left, right) => (right.downloads || 0) - (left.downloads || 0))
+    .slice(0, MARKET_FEATURED_POOL_SIZE);
+  if (candidates.length === 0) return [];
+
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now).split('-').map(Number);
+  const dayNumber = Date.UTC(year, month - 1, day) / 86_400_000;
+  const offset = dayNumber % candidates.length;
+  return candidates
+    .slice(offset)
+    .concat(candidates.slice(0, offset))
+    .slice(0, MARKET_FEATURED_COUNT);
+}
+
+/**
  * 分页 + 搜索/分类/排序的市场查询（面板的发现页走这里）。
  *
  * 背景：社区清单 1.1 万个插件时 `/marketplace` 整包 9.6MB，webview 每次打开面板
@@ -4539,6 +4566,7 @@ export async function queryMarketplace(params = {}) {
 
   const topDownloads = scoped.slice().sort(byDownloads).slice(0, 5);
   const topStars = scoped.slice().sort(byStars).slice(0, 5);
+  const featured = dailyMarketFeatured(scoped);
 
   // 分类分区：只在不筛选分类、不搜索时算（发现页的首屏）；按数量取前 3 个分类，
   // 每类给当前排序下的前 6 个——一屏两整行，客户端直接按 sections 渲染。
@@ -4570,7 +4598,7 @@ export async function queryMarketplace(params = {}) {
     categories: Array.isArray(index.categories) ? index.categories : [],
     plugins: sorted.slice(offset, offset + limit),
     sections,
-    featured: topDownloads.slice(0, 5),
+    featured,
     topDownloads,
     topStars,
     sources: Array.isArray(index.sources) ? index.sources : [],

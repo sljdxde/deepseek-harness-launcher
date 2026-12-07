@@ -20,6 +20,7 @@ const serialTest = (name, options, fn) => {
 };
 import {
   DEFAULT_SOURCE_ID,
+  dailyMarketFeatured,
   queryMarketplace,
   marketGroupOf,
   marketGroupLabel,
@@ -334,6 +335,26 @@ serialTest('queryMarketplace：服务端分页 + 搜索 + 分类 + 排序 + 榜�
     assert.equal(search.topStars[0].name, 'pkg-129', '星标榜第一是 pkg-129');
     assert.equal(search.featured.length, 5);
   })
+})
+
+serialTest('dailyMarketFeatured：推荐位按上海日期轮换头部候选', () => {
+  const plugins = Array.from({ length: 25 }, (_, index) => ({
+    id: `plugin-${index}`,
+    name: `pkg-${index}`,
+    downloads: 100 - index,
+  }));
+
+  const lastDay = dailyMarketFeatured(plugins, new Date('2024-01-01T23:30:00+08:00'));
+  const nextDay = dailyMarketFeatured(plugins, new Date('2024-01-02T00:30:00+08:00'));
+  assert.deepEqual(lastDay.slice(0, 3).map(plugin => plugin.id), ['plugin-3', 'plugin-4', 'plugin-5']);
+  assert.deepEqual(nextDay.slice(0, 3).map(plugin => plugin.id), ['plugin-4', 'plugin-5', 'plugin-6']);
+  assert.equal(
+    dailyMarketFeatured(plugins, new Date('2024-01-01T00:00:00+08:00'))[0].id,
+    'plugin-3',
+    '同一天推荐保持稳定',
+  );
+  assert.deepEqual(dailyMarketFeatured([]), []);
+  assert.deepEqual(dailyMarketFeatured(plugins.slice(0, 3)).map(plugin => plugin.id), ['plugin-0', 'plugin-1', 'plugin-2']);
 })
 
 serialTest('marketGroupOf：30+ 个原始分类折成 6 组，未命中的归 other', () => {
