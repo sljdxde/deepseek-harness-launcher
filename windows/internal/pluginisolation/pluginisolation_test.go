@@ -23,7 +23,10 @@ func TestEmbeddedBasePatchLoadsUIEnhanced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(patch), "- id: dsh-ui-enhanced\n") != 1 {
+	// Windows checkout 的 core.autocrlf 会把仓库里的 YAML 换成 CRLF；比较前归一化，
+	// 否则同一条 patch 在 macOS 上通过、Windows CI 上恒失败。
+	text := strings.ReplaceAll(string(patch), "\r\n", "\n")
+	if strings.Count(text, "- id: dsh-ui-enhanced\n") != 1 {
 		t.Fatal("embedded base patch must load dsh-ui-enhanced once")
 	}
 	style, err := os.ReadFile(filepath.Join(pluginsRoot, "DSHUIEnhanced", "client", "host.css"))
