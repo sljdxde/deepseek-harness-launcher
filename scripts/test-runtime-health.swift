@@ -144,6 +144,47 @@ struct RuntimeHealthChecks {
             "探测间隔过疏会让用户先看到一张死页面"
         )
 
+        // MARK: - 5. dsh 快速 exit 0 的自动拉起预算
+        var restartGuard = RuntimeHealthSupport.RapidRestartGuard()
+        let guardStart = Date()
+        check(
+            restartGuard.recordExit(uptime: 5, at: guardStart),
+            "第一次启动后快速退出：仍允许自动拉起"
+        )
+        check(
+            restartGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(1)),
+            "第二次启动后快速退出：仍允许自动拉起"
+        )
+        check(
+            restartGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(2)) == false,
+            "第三次连续快速退出：停止自动拉起，避免无限重建 2GB 峰值"
+        )
+        restartGuard.reset()
+        check(
+            restartGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(3)),
+            "reset 后重新获得自动拉起机会"
+        )
+
+        var longRunGuard = RuntimeHealthSupport.RapidRestartGuard()
+        check(longRunGuard.recordExit(uptime: 5, at: guardStart), "快速退出先记一次")
+        check(longRunGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(1)), "再记一次")
+        check(
+            longRunGuard.recordExit(uptime: 60, at: guardStart.addingTimeInterval(2)),
+            "正常运行超过 quickUptime 后，之前的快速退出不再算连续故障"
+        )
+        check(
+            longRunGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(3)),
+            "清零后重新计数，不会误伤下一次正常插件重启"
+        )
+
+        var windowGuard = RuntimeHealthSupport.RapidRestartGuard()
+        check(windowGuard.recordExit(uptime: 5, at: guardStart), "窗口内第一次")
+        check(windowGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(1)), "窗口内第二次")
+        check(
+            windowGuard.recordExit(uptime: 5, at: guardStart.addingTimeInterval(121)),
+            "超过统计窗口的旧退出不再参与连续计数"
+        )
+
         if failures.isEmpty {
             print("runtime health checks passed")
             return

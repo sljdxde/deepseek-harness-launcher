@@ -95,6 +95,98 @@ struct HarnessWindowChecks {
             .showAndLoad(entry), "不知道旧页面用的哪个入口：宁可重载一次，也不留 401 页"
         )
 
+        // MARK: - 1c. 重载时是否重建 webView
+        check(
+            !HarnessWindowSupport.shouldRecreateWebView(
+                restart: false, loadedPort: 3080, loadedEntryURL: entry, entryURL: entry
+            ),
+            "手动重载同一入口：复用 webView"
+        )
+        check(
+            HarnessWindowSupport.shouldRecreateWebView(
+                restart: true, loadedPort: 3080, loadedEntryURL: entry, entryURL: entry
+            ),
+            "dsh 重启：换 webView，释放旧内容进程"
+        )
+        check(
+            HarnessWindowSupport.shouldRecreateWebView(
+                restart: false,
+                loadedPort: 3080,
+                loadedEntryURL: entry,
+                entryURL: url("http://127.0.0.1:3080/?token=new")
+            ),
+            "token 更新：换 webView"
+        )
+        check(
+            HarnessWindowSupport.shouldRecreateWebView(
+                restart: false,
+                loadedPort: 3081,
+                loadedEntryURL: url("http://127.0.0.1:3081/?token=old"),
+                entryURL: entry
+            ),
+            "端口变化：换 webView"
+        )
+        check(
+            !HarnessWindowSupport.shouldRecreateWebView(
+                restart: false, loadedPort: nil, loadedEntryURL: nil, entryURL: entry
+            ),
+            "首次打开：没有旧页面，不需要先建再拆"
+        )
+        check(
+            !HarnessWindowSupport.shouldRecreateWebView(
+                restart: true, loadedPort: nil, loadedEntryURL: nil, entryURL: entry
+            ),
+            "首次打开即使标记 restart 也不重建空 webView"
+        )
+
+        // MARK: - 1d. 就绪/重启后是否自动打开窗口
+        check(
+            HarnessWindowSupport.shouldAutoPresentHarness(
+                autoOpenEnabled: true, userRequestedOpen: false, restartTakeover: false, closedByUser: false
+            ),
+            "默认自动打开：首次就绪要显示窗口"
+        )
+        check(
+            !HarnessWindowSupport.shouldAutoPresentHarness(
+                autoOpenEnabled: true, userRequestedOpen: false, restartTakeover: true, closedByUser: true
+            ),
+            "用户刚关窗：自动重启不把页面重新拉起来"
+        )
+        check(
+            HarnessWindowSupport.shouldAutoPresentHarness(
+                autoOpenEnabled: true, userRequestedOpen: true, restartTakeover: true, closedByUser: true
+            ),
+            "用户明确点打开/会话提醒：即使刚关窗也要打开"
+        )
+        check(
+            HarnessWindowSupport.shouldAutoPresentHarness(
+                autoOpenEnabled: false, userRequestedOpen: false, restartTakeover: true, closedByUser: false
+            ),
+            "重启前窗口是开着的：重启后继续显示"
+        )
+        check(
+            !HarnessWindowSupport.shouldAutoPresentHarness(
+                autoOpenEnabled: false, userRequestedOpen: false, restartTakeover: false, closedByUser: false
+            ),
+            "没开自动打开、也不是重启：不要主动弹窗"
+        )
+
+        // MARK: - 1e. WebContent 连续崩溃的重载预算
+        var reloadPolicy = HarnessWindowSupport.WebContentReloadPolicy()
+        let crashAt = Date()
+        check(reloadPolicy.nextDelay(now: crashAt) == 0.5, "第一次崩溃：短暂延迟后重载")
+        check(reloadPolicy.nextDelay(now: crashAt.addingTimeInterval(1)) == 2, "连续第二次：退避 2 秒")
+        check(reloadPolicy.nextDelay(now: crashAt.addingTimeInterval(2)) == 5, "连续第三次：退避 5 秒")
+        check(reloadPolicy.nextDelay(now: crashAt.addingTimeInterval(3)) == nil, "连续第四次：停止自动重载")
+        reloadPolicy.reset()
+        check(reloadPolicy.nextDelay(now: crashAt.addingTimeInterval(100)) == 0.5, "reset 后重新获得一次重载机会")
+        var expiredPolicy = HarnessWindowSupport.WebContentReloadPolicy()
+        _ = expiredPolicy.nextDelay(now: crashAt)
+        check(
+            expiredPolicy.nextDelay(now: crashAt.addingTimeInterval(HarnessWindowSupport.WebContentReloadPolicy.window + 1)) == 0.5,
+            "崩溃间隔超过窗口：预算重新开始"
+        )
+
         // MARK: - 1b. 窗口是否「在眼前」（Dock 点击恢复窗口的依据）
         check(HarnessWindowSupport.isWindowPresented(visible: true, miniaturized: false, onActiveSpace: true), "正常可见窗口算已呈现")
         check(!HarnessWindowSupport.isWindowPresented(visible: true, miniaturized: true, onActiveSpace: true), "最小化窗口不算已呈现（Dock 点击要能拿回来）")

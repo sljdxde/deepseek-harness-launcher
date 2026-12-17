@@ -84,6 +84,69 @@ enum HarnessWindowSupport {
         return .showOnly
     }
 
+    /// 重新加载页面时是否值得换一个 `WKWebView`。
+    ///
+    /// 复用同一个 webView 只会把新页面装进同一个 WebContent；旧页面的 DOM/JSC
+    /// 堆不会立刻还给系统。dsh 重启、端口/token 入口变化时直接重建，才能让旧
+    /// 内容进程有机会退出。首次打开或兜底页（`loadedEntryURL == nil`）普通
+    /// `load` 就够，没必要先建再拆。
+    static func shouldRecreateWebView(
+        restart: Bool,
+        loadedPort: Int?,
+        loadedEntryURL: URL?,
+        entryURL: URL
+    ) -> Bool {
+        guard let loadedEntryURL else { return false }
+        if restart { return true }
+        return loadedPort != entryURL.port || loadedEntryURL != entryURL
+    }
+
+    /// 启动器就绪/重启后是否主动把 Harness 窗口带到前台。
+    ///
+    /// 用户明确点过打开（或点会话提醒）时优先；用户主动关掉窗口后，自动重启
+    /// 和「就绪后自动打开」都不该再把它拉起来，否则关窗释放的内存马上又被
+    /// 同一个页面吃回去。手动重启 dsh 会置 `userRequestedOpen`，仍可打开。
+    static func shouldAutoPresentHarness(
+        autoOpenEnabled: Bool,
+        userRequestedOpen: Bool,
+        restartTakeover: Bool,
+        closedByUser: Bool
+    ) -> Bool {
+        if userRequestedOpen { return true }
+        if closedByUser { return false }
+        return autoOpenEnabled || restartTakeover
+    }
+
+    /// WebContent 连续崩溃时的重载预算：单个崩溃延迟重载，连续崩溃逐次退避，
+    /// 达到上限就停手并显示兜底页，避免一个加载即崩的页面反复重建、反复吃内存。
+    struct WebContentReloadPolicy {
+        private(set) var streak = 0
+        private var lastTermination: Date?
+
+        static let window: TimeInterval = 60
+        static let maxReloads = 3
+
+        mutating func nextDelay(now: Date = Date()) -> TimeInterval? {
+            if let lastTermination, now.timeIntervalSince(lastTermination) > Self.window {
+                streak = 0
+                self.lastTermination = nil
+            }
+            lastTermination = now
+            streak += 1
+            switch streak {
+            case 1: return 0.5
+            case 2: return 2
+            case 3: return 5
+            default: return nil
+            }
+        }
+
+        mutating func reset() {
+            streak = 0
+            lastTermination = nil
+        }
+    }
+
     /// 主框架导航是否应切到 WebKit 兼容模式。
     ///
     /// macOS 26.4+ 的 WebKit 偶尔会在 JSC JIT 替换编译时触发 SIGSEGV，内容进程

@@ -10,6 +10,8 @@ import WebKit
 /// 用户看到的就是「点已完成任务，又开了一个窗口」。
 ///
 /// 这个窗口把页面收归启动器自己：只有一个窗口、没有 AppleScript、没有标签匹配。
+/// 窗口关闭时会释放 `WKWebView`（连同它背后的 WebContent 进程），下次打开重建；
+/// 否则一个长会话页面的数百 MB 会在后台一直占着。
 /// 历史上「跳转到某个会话」还要通过 `dsh-session-notify` 插件命令切会话；会话完成
 /// 提醒下线后，这个入口连同启动器侧的发送链路一起移除（插件端点留给 Windows 托盘）。
 ///
@@ -29,7 +31,7 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
     /// 下一次点「打开」还是同一个空端口，重载也一样（历史事故现场）。
     var onConnectionFailure: ((Int?) -> Void)?
 
-    private var webView: WKWebView!
+    private var webView: WKWebView?
     /// 已请求加载的页面端口。SPA 内部路由不会改它；换端口/重载才会。
     private(set) var loadedPort: Int?
     private(set) var loadedEntryURL: URL?
@@ -37,10 +39,15 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
     private(set) var showingFailurePage = false
     /// `WKDownload.delegate` 是 weak，必须在这里强持有，否则下载会中途丢代理。
     private var activeDownloads: [WKDownload] = []
+    /// 关窗时还有下载：等下载结束再释放页面，别让关闭窗口把下载打断。
+    private var pendingWebViewRelease = false
     /// 页面 `didFinish` 后要执行的一次性回调（会话跳转必须等页面开始轮询后再投递
     /// 命令：命令的「焦点优先领取」窗口只有 2.5 秒，页面还没加载完就入队，会被
     /// 别处残留的浏览器页面先领走——那正是这次要修掉的现象）。
     private var pageReadyCallbacks: [() -> Void] = []
+    /// WebContent 崩溃后的重载预算：连续崩溃不能无限重建同一个重页面。
+    private var webContentReloadPolicy = HarnessWindowSupport.WebContentReloadPolicy()
+    private var scheduledWebContentReload: DispatchWorkItem?
 
     /// 窗口尺寸来自 `HarnessWindowSupport`，方便和单测共用同一套边界。
     init(logger: @escaping (String) -> Void = { _ in }, onClose: @escaping () -> Void = {}) {
@@ -60,7 +67,7 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
         window.setFrameAutosaveName("HarnessMainWindow")
         super.init(window: window)
         window.delegate = self
-        buildWebView(in: window)
+        _ = ensureWebView()
         if !window.setFrameUsingName("HarnessMainWindow") {
             window.center()
         }
@@ -71,7 +78,14 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
 
     // MARK: - 构建
 
-    private func buildWebView(in window: NSWindow) {
+    /// 当前没有页面时按窗口尺寸重建一个 `WKWebView`。
+    ///
+    /// 每次重建都使用新的 configuration（默认数据仓不变，cookie/localStorage 还在）；
+    /// 旧 webView 释放后，WebKit 才有机会结束旧的 WebContent 进程。
+    @discardableResult
+    private func ensureWebView() -> WKWebView? {
+        if let webView { return webView }
+        guard let window, let contentView = window.contentView else { return nil }
         let configuration = WKWebViewConfiguration()
         // 默认数据仓：cookie / localStorage 跟着 App 走，重启启动器后页面状态还在
         // （会话列表、主题、工作区选择都属于 Harness 自己的持久状态）。
@@ -87,14 +101,15 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
                 forMainFrameOnly: true
             )
         )
-        let webView = WKWebView(frame: window.contentView?.bounds ?? .zero, configuration: configuration)
+        let webView = WKWebView(frame: contentView.bounds, configuration: configuration)
         webView.autoresizingMask = [.width, .height]
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsMagnification = true
-        window.contentView?.addSubview(webView)
+        contentView.addSubview(webView)
         self.webView = webView
+        return webView
     }
 
     // MARK: - 对外入口
@@ -104,15 +119,31 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
     /// 调用方（`main.swift`）已经通过 `HarnessWindowSupport.action` 决定「新建/重载/
     /// 只前置」，这里只执行，不再做判断——判断全在可单测的 Support 里。
     ///
+    /// - Parameter recreate: true 时先释放旧 webView，再重建一个新的 WebContent。
     /// - Parameter whenReady: 页面 `didFinish` 后执行一次；不重载（只前置）时立即执行。
     ///   会话跳转用它保证「页面先开始轮询、命令后入队」。
-    func show(entryURL: URL?, reload: Bool, whenReady: (() -> Void)? = nil) {
+    func show(entryURL: URL?, reload: Bool, recreate: Bool = false, whenReady: (() -> Void)? = nil) {
         if reload, let entryURL {
+            // 用户重新打开了窗口：之前「下载结束后释放」的计划作废。
+            pendingWebViewRelease = false
+            scheduledWebContentReload?.cancel()
+            scheduledWebContentReload = nil
+            webContentReloadPolicy.reset()
+            if recreate {
+                if releaseWebView() {
+                    logger("重建内置窗口页面，释放旧 WebContent")
+                } else {
+                    // 下载还没结束：保留当前页面，普通重载即可。
+                    pendingWebViewRelease = false
+                    logger("内置窗口有下载在进行，暂不重建页面")
+                }
+            }
             if let whenReady { pageReadyCallbacks.append(whenReady) }
             load(entryURL)
             present()
             return
         }
+        pendingWebViewRelease = false
         present()
         whenReady?()
     }
@@ -129,11 +160,15 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
     }
 
     private func load(_ url: URL) {
+        guard let webView = ensureWebView() else {
+            logger("内置窗口没有可用的内容视图，无法加载 Harness 页面")
+            return
+        }
         loadedPort = url.port
         loadedEntryURL = url
         showingFailurePage = false
         logger("内置窗口加载 Harness 页面（端口 \(url.port.map(String.init) ?? "?")）")
-        webView?.load(URLRequest(url: url))
+        webView.load(URLRequest(url: url))
     }
 
     private func presentFailure(message: String, detail: String? = nil) {
@@ -142,14 +177,53 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
         loadedEntryURL = nil
         showingFailurePage = true
         pageReadyCallbacks.removeAll()
-        webView?.loadHTMLString(HarnessWindowSupport.failureHTML(message: message, detail: detail), baseURL: nil)
+        ensureWebView()?.loadHTMLString(HarnessWindowSupport.failureHTML(message: message, detail: detail), baseURL: nil)
         logger("内置窗口页面加载失败：\(message)\(detail.map { "（\($0)）" } ?? "")")
+    }
+
+    // MARK: - 页面释放
+
+    /// 释放页面对象。窗口本身保留，下次打开由 `ensureWebView()` 重建。
+    ///
+    /// 只把 webView 从视图树移除还不够：必须同时断开 delegate、停止加载并清掉
+    /// 加载状态，否则 WebKit 可能继续持有旧页面，页面回调也会落到新页面上。
+    @discardableResult
+    private func releaseWebView() -> Bool {
+        guard let webView else { return true }
+        // 关窗/重建后旧页面的 didFinish 回调已经失效；即使因为下载要延迟
+        // 释放 webView，也不能让旧回调落到下一次打开的新页面上。
+        pageReadyCallbacks.removeAll()
+        scheduledWebContentReload?.cancel()
+        scheduledWebContentReload = nil
+        webContentReloadPolicy.reset()
+        guard activeDownloads.isEmpty else {
+            pendingWebViewRelease = true
+            logger("仍有下载进行中，下载结束后再释放页面")
+            return false
+        }
+        pendingWebViewRelease = false
+        loadedPort = nil
+        loadedEntryURL = nil
+        showingFailurePage = false
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        webView.stopLoading()
+        webView.removeFromSuperview()
+        self.webView = nil
+        logger("内置窗口页面已释放")
+        return true
+    }
+
+    private func releaseWebViewIfPending() {
+        guard pendingWebViewRelease, activeDownloads.isEmpty else { return }
+        _ = releaseWebView()
     }
 
     // MARK: - NSWindowDelegate
 
     func windowWillClose(_ notification: Notification) {
-        logger("内置 Harness 窗口已关闭（dsh 继续在后台运行）")
+        logger("内置 Harness 窗口已关闭（释放页面；dsh 继续在后台运行）")
+        _ = releaseWebView()
         onClose()
     }
 
@@ -250,6 +324,8 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard !showingFailurePage else { return }
+        scheduledWebContentReload?.cancel()
+        scheduledWebContentReload = nil
         logger("内置窗口页面加载完成（端口 \(loadedPort.map(String.init) ?? "?")）")
         let callbacks = pageReadyCallbacks
         pageReadyCallbacks = []
@@ -284,11 +360,25 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        // WebKit 内容进程崩溃：dsh 还活着，页面只是没了。直接重载，别让用户盯着白屏。
-        logger("内置窗口的 WebKit 内容进程退出，重新加载页面")
-        if let entryURL = loadedEntryURL {
-            load(entryURL)
+        // WebKit 内容进程崩溃：dsh 还活着，页面只是没了。单次崩溃短暂延迟后
+        // 重载；连续崩溃逐次退避，达到上限就停手，避免加载即崩的页面反复重建。
+        guard let entryURL = loadedEntryURL else { return }
+        guard let delay = webContentReloadPolicy.nextDelay() else {
+            logger("内置窗口的 WebKit 内容进程连续退出，停止自动重载")
+            presentFailure(
+                message: "Harness 页面反复崩溃",
+                detail: "已连续 \(webContentReloadPolicy.streak) 次在加载后退出。为避免反复占用内存，已停止自动重载；请从菜单重新打开或重启 dsh。"
+            )
+            return
         }
+        logger("内置窗口的 WebKit 内容进程退出，\(delay) 秒后重新加载")
+        scheduledWebContentReload?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.loadedEntryURL == entryURL, self.webView != nil else { return }
+            self.load(entryURL)
+        }
+        scheduledWebContentReload = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     // MARK: - WKUIDelegate
@@ -379,10 +469,12 @@ final class HarnessWindowController: NSWindowController, NSWindowDelegate,
 
     func downloadDidFinish(_ download: WKDownload) {
         activeDownloads.removeAll { $0 === download }
+        releaseWebViewIfPending()
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         activeDownloads.removeAll { $0 === download }
+        releaseWebViewIfPending()
         logger("内置窗口下载失败：\(error.localizedDescription)")
     }
 }

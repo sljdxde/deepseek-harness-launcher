@@ -10,3 +10,14 @@
 - insert:
     - id: dsh-ui-enhanced
       name: 'dsh-ui-enhanced'
+# 内存有界：DSH 默认保留 10 个最近访问会话，SessionQuery 还缓存 5 份冷会话历史。
+# 切过几个长会话后，整份事件日志和工具定义会一直常驻；这里只保留主会话 + 2 个
+# 最近会话，以及 1 份冷查询缓存。切回已释放的会话会按需重读，不影响持久化数据。
+- id: ui-workspace
+  config:
+    recentViewLimit: 2
+- id: session-query-sqlite
+  config:
+    path: ':memory:'
+    openAt: never
+    preparedSessionCacheSize: 1

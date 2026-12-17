@@ -75,6 +75,16 @@ struct UpdateSupportChecks {
         precondition(!LauncherUpdatePolicy.shouldClearSkip(currentVersion: "0.3.10", skipped: nil))
         precondition(!LauncherUpdatePolicy.shouldClearSkip(currentVersion: "0.3.10", skipped: ""))
 
+        // 「后台已提示过」：同一版本只提示一次（之后只保留菜单行与角标）。未提示过、
+        // 空记录都不算已提示；比较按版本语义走，v 前缀与位数写法差异不影响判断；
+        // 换成更高版本后再提示，旧的提示记录不会拦新版本。
+        precondition(!LauncherUpdatePolicy.isAnnounced(version: "0.3.10", lastAnnounced: nil))
+        precondition(!LauncherUpdatePolicy.isAnnounced(version: "0.3.10", lastAnnounced: ""))
+        precondition(LauncherUpdatePolicy.isAnnounced(version: "0.3.10", lastAnnounced: "0.3.10"))
+        precondition(LauncherUpdatePolicy.isAnnounced(version: "0.3.10", lastAnnounced: "v0.3.10"))
+        precondition(!LauncherUpdatePolicy.isAnnounced(version: "0.3.10", lastAnnounced: "0.3.9"))
+        precondition(!LauncherUpdatePolicy.isAnnounced(version: "0.3.11", lastAnnounced: "0.3.10"))
+
         // 「检查频率」→ 定时器间隔：0 或负数（旧偏好里的残留）必须钳到最小 1 小时，
         // 否则 Timer 拿到非正间隔会连续空转。
         precondition(AutoUpdateSchedule.intervalSeconds(hours: 6) == 21600)

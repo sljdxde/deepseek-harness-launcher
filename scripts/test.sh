@@ -166,7 +166,7 @@ if rg -Fq "h('option', { value: 'all' }, '全部分类')" "$ROOT/Plugins/DSHPlug
   exit 1
 fi
 rg -Fq 'dsh-pm-seg' "$ROOT/Plugins/DSHPluginManager/client/client.js"
-rg -Fq 'setCategory(active ? ' "$ROOT/Plugins/DSHPluginManager/client/client.js"
+rg -Fq 'openMarketDrilldown(setCategory)(active ? ' "$ROOT/Plugins/DSHPluginManager/client/client.js"
 rg -Fq 'dsh-pm-sec2' "$ROOT/Plugins/DSHPluginManager/client/client.js"
 rg -Fq 'dsh-pm-crumbs' "$ROOT/Plugins/DSHPluginManager/client/client.js"
 # 方案 D 改版后分类胶囊不再按分类派生 hue（原型没有 hue 配色），选中态统一用 accent；
@@ -251,6 +251,10 @@ rg -q 'ensurePnpmPath' "$ROOT/Plugins/DSHPluginManager/lib/index.js"
 rg -q 'corepack' "$ROOT/Plugins/DSHPluginManager/lib/index.js"
 rg -q 'pnpm-bin' "$ROOT/Plugins/DSHPluginManager/lib/index.js"
 rg -q 'dsh-plugin-manager' "$ROOT/Plugins/DSHArchiveManager/cordis.patch.yml"
+# 内存预算：最近会话与冷查询缓存必须有界，否则切过几个长会话就会把整份
+# 事件日志和工具定义常驻在 Node 进程里。窗口数变化时同步更新补丁注释与测试。
+rg -Fq 'recentViewLimit: 2' "$ROOT/Plugins/DSHArchiveManager/cordis.patch.yml"
+rg -Fq 'preparedSessionCacheSize: 1' "$ROOT/Plugins/DSHArchiveManager/cordis.patch.yml"
 # 会话完成通知插件随启动器打包，启动器仍轮询它的事件流来维护「未读会话数」：
 # 这个数字驱动菜单栏角标与 Dock 数字（用户靠它知道任务完成）。侧栏红点不再由
 # 启动器注入——展示归 DSH 自己，统计归启动器，两者不要混。
@@ -771,6 +775,14 @@ rg -Fq 'isConnectionFailure' "$ROOT/Sources/RuntimeHealthSupport.swift"
 rg -Fq 'window.setFrameAutosaveName' "$ROOT/Sources/HarnessWindowController.swift"
 rg -Fq 'runOpenPanelWith' "$ROOT/Sources/HarnessWindowController.swift"
 rg -Fq 'WKDownloadDelegate' "$ROOT/Sources/HarnessWindowController.swift"
+# 关窗/重启必须释放并重建页面，否则一个长会话的 WebContent 会在后台常驻；
+# 用户主动关窗后也不许被自动重启重新拉起来。
+rg -Fq 'releaseWebView' "$ROOT/Sources/HarnessWindowController.swift"
+rg -Fq 'shouldRecreateWebView' "$ROOT/Sources/HarnessWindowSupport.swift" "$ROOT/Sources/main.swift"
+rg -Fq 'shouldAutoPresentHarness' "$ROOT/Sources/HarnessWindowSupport.swift" "$ROOT/Sources/main.swift"
+rg -Fq 'harnessWindowClosedByUser' "$ROOT/Sources/main.swift"
+rg -Fq 'WebContentReloadPolicy' "$ROOT/Sources/HarnessWindowSupport.swift" "$ROOT/Sources/HarnessWindowController.swift" "$ROOT/scripts/test-harness-window.swift"
+rg -Fq 'RapidRestartGuard' "$ROOT/Sources/RuntimeHealthSupport.swift" "$ROOT/Sources/main.swift" "$ROOT/scripts/test-runtime-health.swift"
 # 只有 HarnessWindowController 能碰 WebKit：页面代码散回 main.swift 就不可测了。
 # 只查 import（注释里提到 WKWebView 是正常的架构说明，不能拿它当违规）。
 if rg -q '^import WebKit' "$ROOT/Sources/main.swift"; then

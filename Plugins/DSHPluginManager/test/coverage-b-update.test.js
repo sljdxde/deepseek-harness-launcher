@@ -3471,6 +3471,66 @@ serialTest('refreshMarketplace：市场仓库里没有 plugins 目录时按空�
   });
 });
 
+serialTest('refreshMarketplace：Windows 没装 git 时改用 fetch + tar 归档重建索引', async () => {
+  await withTempHome(async home => {
+    await writeProfile(home);
+    const tarCalls = [];
+    execHook = (call) => {
+      if (call.args[0] === 'clone') throw execError('spawn git ENOENT', { code: 'ENOENT' });
+      if (call.file === 'tar') {
+        tarCalls.push(call);
+        const dest = call.args[call.args.indexOf('-C') + 1];
+        return writeTree(dest, {
+          'data/plugins/from-archive.yml': 'url: https://github.com/o/from-archive\nname: o/from-archive\ncategory: data\n'
+        }).then(() => ({ stdout: '', stderr: '' }));
+      }
+      return { stdout: '', stderr: '' };
+    };
+    let archiveURL = '';
+    fetchHook = async (url) => {
+      if (url.startsWith('https://codeload.github.com/')) {
+        archiveURL = url;
+        return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('fake-tar-gz') };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    resetMirrorCache();
+    const summary = await refreshMarketplace();
+    assert.equal(summary.count, 1);
+    assert.match(archiveURL, /awesome-dsh-plugin.*tar\.gz\/refs\/heads\/main$/);
+    assert.equal(tarCalls.length, 1);
+    assert.deepEqual(tarCalls[0].args, ['-xzf', join(home, 'plugin-market', `repo-${process.pid}.tar.gz`), '-C', join(home, 'plugin-market', 'repo'), '--strip-components=1']);
+    const market = await readMarketplace();
+    assert.equal(market.plugins[0].url, 'https://github.com/o/from-archive');
+  });
+});
+
+serialTest('refreshMarketplace：git 与归档都失败时把两条原因都报出来', async () => {
+  await withTempHome(async home => {
+    await writeProfile(home);
+    execHook = (call) => {
+      if (call.args[0] === 'clone') throw execError('git 不存在');
+      return { stdout: '', stderr: '' };
+    };
+    let archiveAttempts = 0;
+    fetchHook = async (url) => {
+      if (url.startsWith('https://codeload.github.com/')) {
+        archiveAttempts += 1;
+        if (archiveAttempts === 1) throw new Error('dns 失败');
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    resetMirrorCache();
+    await assert.rejects(refreshMarketplace(), (error) => {
+      assert.match(error.message, /市场仓库更新失败/);
+      assert.match(error.message, /git 不存在/);
+      assert.match(error.message, /归档.*HTTP 503/);
+      return true;
+    });
+  });
+});
+
 serialTest('refreshMarketplace：写索引失败时把半截临时文件收掉', async () => {
   await withTempHome(async home => {
     await writeProfile(home);

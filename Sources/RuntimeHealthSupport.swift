@@ -60,6 +60,47 @@ enum RuntimeHealthSupport {
         let detail: String
     }
 
+    /// dsh 在启动后极短时间内反复 exit 0 时的自动拉起预算。
+    ///
+    /// 插件管理会主动让 dsh 以 exit 0 退出再拉起，这是正常流程；但如果某个插件
+    /// 一启动就把进程带崩，启动器会无限重复「拉起 → 2GB 峰值 → 退出」，比页面
+    /// 常驻更伤机器。只统计启动后 `quickUptime` 秒内的干净退出，正常运行几分钟
+    /// 后的手动重启不计数。
+    struct RapidRestartGuard {
+        private let window: TimeInterval
+        private let maxQuickExits: Int
+        private let quickUptime: TimeInterval
+        private var quickExits: [Date] = []
+
+        init(
+            window: TimeInterval = 120,
+            maxQuickExits: Int = 3,
+            quickUptime: TimeInterval = 10
+        ) {
+            self.window = window
+            self.maxQuickExits = max(1, maxQuickExits)
+            self.quickUptime = max(1, quickUptime)
+        }
+
+        var count: Int { quickExits.count }
+
+        /// 记录一次干净退出；返回 true 表示还可以自动拉起，false 表示应停在失败态。
+        mutating func recordExit(uptime: TimeInterval, at now: Date = Date()) -> Bool {
+            quickExits.removeAll { now.timeIntervalSince($0) > window }
+            guard uptime <= quickUptime else {
+                // 这次已经正常运行过，之前的快速退出不再算连续故障。
+                quickExits.removeAll()
+                return true
+            }
+            quickExits.append(now)
+            return quickExits.count < maxQuickExits
+        }
+
+        mutating func reset() {
+            quickExits.removeAll()
+        }
+    }
+
     static func shouldRestartUnresponsive(failures: Int) -> Bool {
         failures >= max(1, unresponsiveFailureThreshold)
     }

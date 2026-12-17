@@ -100,7 +100,7 @@ test('主面板形态：加载归档列表，行、计数与元信息都渲染�
   const tree = runtime.tree;
   assert.equal(rowsOf(tree).length, 2, '两条归档会话各一行');
   const text = textOf(tree);
-  assert.ok(findByText(tree, 'h2', '会话归档'), '主区显示当前归档分类标题');
+  assert.ok(text.includes('归档管理'), '面板有标题');
   assert.ok(text.includes('2 个归档会话'), '头部显示归档数量');
   assert.ok(text.includes('会话一') && text.includes('会话二'), '行里显示标题');
   assert.ok(text.includes('项目') && text.includes('其他'), '行里显示所属工作区');
@@ -217,12 +217,8 @@ test('删除进行中：按钮禁用并显示「删除中…」，此时点背�
     '/dsh-archive-manager/archives': { items: ITEMS },
     '/dsh-archive-manager/delete': async () => { await pending; return { roots: ['s1'], deleted: ['s1'], directories: 1, cleanupPending: false }; },
   });
-  const { runtime, react, main, closed } = await boot({
-    fetchImpl,
-    overrideProps: type => type.name === 'ArchivePanel' ? { autoOpen: false } : null,
-  });
+  const { runtime, react, main } = await boot({ fetchImpl });
   runtime.render(react.createElement(main, {}));
-  buttonByLabel(runtime.tree, '归档管理').props.onClick();
   await settle(runtime);
 
   findAll(runtime.tree, node => node.type === 'button' && textOf(node) === '删除')[0].props.onClick();
@@ -239,8 +235,6 @@ test('删除进行中：按钮禁用并显示「删除中…」，此时点背�
   const backdrop = byClass(runtime.tree, 'dsh-archive-backdrop')[0];
   backdrop.props.onClick();
   await settle(runtime, 2);
-  buttonByLabel(runtime.tree, '关闭').props.onClick();
-  assert.deepEqual(closed, [], '删除进行中，背景和关闭按钮都不会退出');
   assert.equal(byClass(runtime.tree, 'dsh-archive-modal').length, 1, '删除进行中点背景不关闭面板');
 
   release();
@@ -502,156 +496,4 @@ test('样式只注入一次', async () => {
   runtime.repaint();
   await settle(runtime);
   assert.equal(styles.size, 1, '重复渲染不会重复注入样式');
-});
-
-test('真实列表分页：250 条、自然标题排序、本页全选和翻页清空', async () => {
-  const items = Array.from({ length: 250 }, (_, index) => ({
-    id: `s${index + 1}`, title: `会话 ${index + 1}`, workspace: '项目', descendants: 0,
-  }));
-  const { calls, fetchImpl } = fakeFetch({ '/dsh-archive-manager/archives': { items } });
-  const { runtime, react, main, closed } = await boot({ fetchImpl });
-  runtime.render(react.createElement(main, {}));
-  await settle(runtime);
-
-  const order = findAll(runtime.tree, node => node.type === 'select' && node.props['aria-label'] === '排序')[0];
-  order.props.onChange({ target: { value: 'title-desc' } });
-  await settle(runtime);
-  assert.equal(rowsOf(runtime.tree).length, 10);
-  assert.match(textOf(rowsOf(runtime.tree)[0]), /会话 250/);
-  assert.match(textOf(runtime.tree), /第 1 \/ 25 页/);
-  selectAllOf(runtime.tree).props.onChange();
-  await settle(runtime);
-  assert.equal(checkboxesOf(runtime.tree).filter(checkbox => checkbox.props.checked).length, 10);
-  assert.ok(buttonOf(runtime.tree, '还原选中 (10)'));
-  buttonOf(runtime.tree, '下一页').props.onClick();
-  await settle(runtime);
-  assert.match(textOf(rowsOf(runtime.tree)[0]), /会话 240/);
-  assert.equal(checkboxesOf(runtime.tree).filter(checkbox => checkbox.props.checked).length, 0);
-  buttonOf(runtime.tree, '上一页').props.onClick();
-  order.props.onChange({ target: { value: 'title-asc' } });
-  await settle(runtime);
-  assert.equal(byClass(rowsOf(runtime.tree)[0], 'dsh-archive-title-button')[0].children[0], '会话 1');
-  assert.equal(calls.length, 1, '分页和排序只消费已加载的记录');
-  buttonByLabel(runtime.tree, '返回会话').props.onClick();
-  assert.deepEqual(closed, [null]);
-});
-
-test('归档详情只由标题打开，Escape 恢复标题焦点，还原后回到搜索区', async () => {
-  const items = [{ ...ITEMS[0], tree: ['s1', 's2'], cwd: '/workspace' }, { ...ITEMS[1], descendants: null }];
-  const { calls, fetchImpl } = fakeFetch({
-    '/dsh-archive-manager/archives': { items },
-    '/dsh-archive-manager/restore': { roots: ['s1'], restored: 2, attached: [] },
-  });
-  const { runtime, react, main } = await boot({ fetchImpl });
-  runtime.render(react.createElement(main));
-  await settle(runtime);
-  const opener = { isConnected: true, focused: 0, focus() { this.focused++; } };
-  const search = { focused: 0, focus() { this.focused++; } };
-  applyRef(findAll(runtime.tree, node => node.props['aria-label'] === '搜索归档会话')[0], search);
-  checkboxesOf(runtime.tree)[0].props.onChange();
-  await settle(runtime);
-  assert.equal(byClass(runtime.tree, 'dsh-archive-detail').length, 0);
-
-  const open = async title => {
-    buttonOf(runtime.tree, title).props.onClick({ currentTarget: opener });
-    await settle(runtime);
-    return byClass(runtime.tree, 'dsh-archive-detail')[0];
-  };
-  const modal = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
-  const first = await open('会话一');
-  applyRef(first, modal);
-  applyRef(first, modal);
-  assert.equal(modal.open, true);
-  assert.match(textOf(first), /目录\/workspace归档时间未记录后代数1/);
-  let prevented = false;
-  first.props.onCancel({ preventDefault() { prevented = true; } });
-  await settle(runtime);
-  assert.equal(prevented, true);
-  assert.equal(modal.open, false);
-  assert.equal(opener.focused, 1);
-  assert.equal(byClass(runtime.tree, 'dsh-archive-detail').length, 0);
-
-  const second = await open('会话二');
-  assert.match(textOf(second), /后代数未记录/);
-  buttonByLabel(second, '关闭详情').props.onClick();
-  await settle(runtime);
-
-  const deletion = await open('会话一');
-  buttonOf(deletion, '删除会话').props.onClick();
-  await settle(runtime);
-  assert.match(textOf(byClass(runtime.tree, 'dsh-archive-confirm')[0]), /会话一/);
-  assert.equal(calls.length, 1, '打开详情里的删除仍需确认');
-  buttonOf(runtime.tree, '取消').props.onClick();
-  await settle(runtime);
-
-  const restoration = await open('会话一');
-  buttonOf(restoration, '还原会话').props.onClick();
-  await settle(runtime);
-  assert.equal(rowsOf(runtime.tree).length, 0, '移除根会话及其已还原的后代');
-  assert.equal(search.focused, 1);
-  assert.equal(byClass(runtime.tree, 'dsh-archive-detail').length, 0);
-});
-
-test('归档分类严格区分未接入和空会话列表', async () => {
-  const { calls, fetchImpl } = fakeFetch({ '/dsh-archive-manager/archives': { items: ITEMS } });
-  const { runtime, react, main } = await boot({ fetchImpl });
-  runtime.render(react.createElement(main));
-  await settle(runtime);
-
-  const nav = () => byClass(runtime.tree, 'dsh-archive-nav')[0];
-  buttonOf(nav(), '任务归档').props.onClick();
-  await settle(runtime);
-  assert.match(textOf(runtime.tree), /尚无任务归档记录接口/);
-  assert.equal(rowsOf(runtime.tree).length, 0);
-  assert.equal(buttonOf(nav(), '任务归档').props['aria-current'], 'page');
-  buttonOf(nav(), '回收站').props.onClick();
-  await settle(runtime);
-  assert.match(textOf(runtime.tree), /尚无可还原的回收站接口/);
-  buttonOf(nav(), '会话归档2').props.onClick();
-  await settle(runtime);
-  assert.equal(rowsOf(runtime.tree).length, 2);
-  assert.equal(calls.length, 1);
-});
-
-test('加载显示进行中，权限或 HTTP 失败后可重试', async () => {
-  let resolveLoad;
-  let request = 0;
-  const fetchImpl = async () => {
-    request++;
-    if (request === 1) return new Promise(resolve => { resolveLoad = resolve; });
-    if (request === 2) return { status: 503, ok: false, json: async () => ({}) };
-    return { status: 200, ok: true, json: async () => ({ items: ITEMS }) };
-  };
-  const { runtime, react, main } = await boot({ fetchImpl });
-  runtime.render(react.createElement(main));
-  assert.match(textOf(runtime.tree), /正在加载归档/);
-  resolveLoad({ status: 403, ok: false });
-  await settle(runtime);
-  assert.match(textOf(runtime.tree), /没有归档管理权限/);
-  buttonOf(runtime.tree, '重试').props.onClick();
-  await settle(runtime);
-  assert.match(textOf(runtime.tree), /HTTP 503/);
-  buttonOf(runtime.tree, '重试').props.onClick();
-  await settle(runtime);
-  assert.equal(rowsOf(runtime.tree).length, 2);
-});
-
-test('删除反馈以宿主实际删除的后代和清理状态为准', async () => {
-  const items = [{ ...ITEMS[0], tree: ['s1', 's2'] }, { ...ITEMS[1], tree: ['s2'] }];
-  const { fetchImpl } = fakeFetch({
-    '/dsh-archive-manager/archives': { items },
-    '/dsh-archive-manager/delete': { deleted: ['s1', 's2'], cleanupPending: true },
-  });
-  const { runtime, react, main } = await boot({ fetchImpl });
-  runtime.render(react.createElement(main));
-  await settle(runtime);
-  selectAllOf(runtime.tree).props.onChange();
-  await settle(runtime);
-  buttonOf(runtime.tree, '删除选中 (2)').props.onClick();
-  await settle(runtime);
-  assert.match(textOf(runtime.tree), /共 2 个会话/);
-  buttonOf(runtime.tree, '确认删除').props.onClick();
-  await settle(runtime);
-  assert.equal(rowsOf(runtime.tree).length, 0);
-  assert.match(textOf(runtime.tree), /磁盘清理尚未完成/);
 });

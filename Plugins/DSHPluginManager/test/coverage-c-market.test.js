@@ -1428,7 +1428,9 @@ serialTest('C36 searchPluginsByDescription：无模型 / 无路由 / 模型报�
     const noModel = await searchPluginsByDescription({ query: '导出会话' });
     assert.equal(noModel.fallback, true);
     assert.match(noModel.note, /未找到可用模型/);
-    assert.equal(noModel.items.length, 1);
+    assert.equal(noModel.items.length, 2, '不足 3 条时用相近/热门补位');
+    assert.equal(noModel.picked, 1);
+    assert.equal(noModel.supplemented, 1);
 
     // 有 llm 但没有可用路由 → 降级
     const noRoutes = await searchPluginsByDescription({
@@ -1467,14 +1469,36 @@ serialTest('C37 searchPluginsByDescription：模型挑中 → 返回条目与理
     const result = await searchPluginsByDescription({ query: '导出会话', llm });
     assert.equal(result.ok, true);
     assert.equal(result.fallback, false);
-    assert.equal(result.items.length, 1);
+    assert.equal(result.items.length, 2, '模型挑 1 个 + 本地补 1 个');
+    assert.equal(result.picked, 1);
+    assert.equal(result.supplemented, 1);
     assert.equal(result.items[0].name, 'session-export');
     assert.equal(result.items[0].group, 'session');
     assert.equal(result.items[0].reason, '正好能导出');
     assert.equal(result.items[0].downloads, 20);
     assert.equal(result.items[0].stars, 10);
     assert.equal(result.items[0].version, '1.0.0');
+    assert.equal(result.items[1].reason, '社区热门，供参考', '补位条目标注供参考，不冒充模型判断');
     assert.ok(result.promptChars < 12000);
+  });
+});
+
+serialTest('C37b 描述检索：结果不足 3 条时用同分类热门补位', async () => {
+  await withTempHome(async (home) => {
+    await seedMarket(home, [
+      { id: 'a', name: 'session-export', repo: 'o/a', author: 'o', category: 'session', descriptionEn: 'export sessions', stars: 10, downloads: 20 },
+      { id: 'b', name: 'session-replay', repo: 'o/b', author: 'o', category: 'session', descriptionEn: 'replay timeline', stars: 8, downloads: 10 },
+      { id: 'c', name: 'session-search', repo: 'o/c', author: 'o', category: 'session', descriptionEn: 'search sessions', stars: 6, downloads: 8 },
+      { id: 'd', name: 'data-x', repo: 'o/d', author: 'o', category: 'data', descriptionEn: 'data board', stars: 99, downloads: 99 },
+    ]);
+    const llm = makeLlm({ text: 'answer_num: 1, answer_relevance: 9, why: 直接导出' });
+    const result = await searchPluginsByDescription({ query: 'export sessions', llm });
+    assert.equal(result.picked, 1);
+    assert.equal(result.supplemented, 2);
+    assert.deepEqual(result.items.map(item => item.name), ['session-export', 'session-replay', 'session-search']);
+    assert.equal(result.items[1].reason, '同分类热门，供参考');
+    assert.equal(result.items[0].author, 'o');
+    assert.equal(result.items[0].source, 'community');
   });
 });
 
@@ -2192,7 +2216,7 @@ serialTest('C72 描述检索：模型输出的各种形态', async () => {
     // 分块里没有 type → 跳过
     const noType = makeLlm({ text: 'answer_num: 1, answer_relevance: 9, why: x', extraChunks: [{}] });
     const first = await searchPluginsByDescription({ query: 'export sessions', llm: noType });
-    assert.equal(first.items.length, 1);
+    assert.equal(first.items.length, 2);
 
     // 正文超长 → 触发长度上限后中断
     const long = makeLlm({ text: 'answer_num: 1, answer_relevance: 9, why: ' + 'x'.repeat(5000) });
@@ -2247,7 +2271,7 @@ serialTest('C73 描述检索：多条路由时的分级超时与推理模型参�
     };
     const result = await searchPluginsByDescription({ query: 'export sessions', llm, timeoutMs: 200 });
     assert.equal(result.ok, true);
-    assert.equal(result.items.length, 1);
+    assert.equal(result.items.length, 1, '索引里只有 1 个插件时补不满也不编造');
 
     // 不传 timeoutMs → 走默认预算
     const fallback = await searchPluginsByDescription({ query: 'export sessions', llm });

@@ -34,8 +34,10 @@ import {
   marketGroupOf,
   normalizeCategory,
   parseSearchPicks,
+  emptyMarketPreferences,
   queryMarketplace,
   rankPluginsByKeywords,
+  readMarketPreferences,
   readMarketplaceAggregated,
   readPreferredSearchRoute,
   readPreferredSearchRoutes,
@@ -47,7 +49,9 @@ import {
   resolveSearchRoutes,
   searchPluginsByDescription,
   searchPluginsByDescriptionStream,
+  scoreMarketPlugin,
   updatePlugins,
+  writeMarketPreferences,
   writePreferredSearchRoute,
 } from '../lib/index.js';
 
@@ -305,6 +309,9 @@ const ROUTES = [
   ['/dsh-plugin-manager/marketplace', 'GET'],
   ['/dsh-plugin-manager/marketplace/query', 'GET'],
   ['/dsh-plugin-manager/marketplace/stats', 'GET'],
+  ['/dsh-plugin-manager/preferences', 'GET'],
+  ['/dsh-plugin-manager/preferences/save', 'POST'],
+  ['/dsh-plugin-manager/preferences/reset', 'POST'],
   ['/dsh-plugin-manager/refresh', 'POST'],
   ['/dsh-plugin-manager/ai-search', 'POST'],
   ['/dsh-plugin-manager/ai-search/stream', 'POST'],
@@ -1231,9 +1238,12 @@ serialTest('/ai-search：有模型时由模型在候选里挑', async () => {
     assert.equal(statusOf(res), 200);
     const payload = jsonOf(res);
     assert.equal(payload.fallback, false);
-    assert.equal(payload.items.length, 1);
+    assert.equal(payload.items.length, 2, '模型挑 1 个 + 本地补 1 个');
+    assert.equal(payload.picked, 1);
+    assert.equal(payload.supplemented, 1);
     assert.equal(payload.items[0].name, 'session-export');
     assert.equal(payload.items[0].reason, '正好是导出会话');
+    assert.equal(payload.items[1].reason, '社区热门，供参考');
   });
 });
 
@@ -2128,7 +2138,7 @@ serialTest('searchPluginsByDescriptionStream：上次验证过的模型要先单
 serialTest('apply 的 effect 会返回注销函数，注销时要把所有路由的 disposer 都跑掉', async () => {
   await withTempHome(async () => {
     const { routes, dispose } = boot();
-    assert.equal(routes.length, 28);
+    assert.equal(routes.length, 31);
     assert.equal(typeof dispose, 'function');
     dispose(); // 不抛异常就算过
   });
@@ -2617,5 +2627,112 @@ serialTest('searchPluginsByDescriptionStream：候选没有仓库名时要退回
     assert.deepEqual(candidates[1].names, ['only-name'], '没有仓库名时退回插件名');
     const parsed = events.find(([step]) => step === 'parsed');
     assert.equal(parsed[1].picks[0].name, 'only-name');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 推荐流口味画像：preferences.json + 打分 + sort=preference + 路由
+// ---------------------------------------------------------------------------
+
+serialTest('readMarketPreferences：文件缺失或坏 JSON 都回落空画像', async () => {
+  await withTempHome(async home => {
+    assert.deepEqual(await readMarketPreferences(), emptyMarketPreferences(), '没有文件时空画像');
+    const file = join(home, 'plugin-manager', 'preferences.json');
+    await mkdir(join(home, 'plugin-manager'), { recursive: true });
+    await writeFile(file, '{ broken', 'utf8');
+    assert.deepEqual(await readMarketPreferences(), emptyMarketPreferences(), '坏 JSON 时空画像');
+  });
+});
+
+serialTest('writeMarketPreferences：增量写入、减到 0 删除、上限收敛、replace 清空', async () => {
+  await withTempHome(async () => {
+    const afterAdd = await writeMarketPreferences({ likedCategories: { ui: 2 }, dislikedIds: { p1: 1 } });
+    assert.equal(afterAdd.likedCategories.ui, 2);
+    assert.equal(afterAdd.dislikedIds.p1, 1);
+    const persisted = await readMarketPreferences();
+    assert.equal(persisted.likedCategories.ui, 2, '写入要落盘');
+    const afterDec = await writeMarketPreferences({ likedCategories: { ui: -3 } });
+    assert.ok(!('ui' in afterDec.likedCategories), '减到 ≤0 要删除键');
+    const clamped = await writeMarketPreferences({ likedAuthors: { a: 5000 } });
+    assert.equal(clamped.likedAuthors.a, 999, '权重上限 999');
+    const reset = await writeMarketPreferences({}, { replace: true });
+    assert.deepEqual(reset, emptyMarketPreferences(), 'replace 清空全部');
+  });
+});
+
+serialTest('scoreMarketPlugin：画像线性打分，负信号重于正信号', () => {
+  assert.equal(scoreMarketPlugin(null, emptyMarketPreferences()), 0);
+  const plugin = { id: 'p1', category: 'panel', author: 'a', stars: 2400, downloads: 5000 };
+  const empty = emptyMarketPreferences();
+  // 热度：stars 2400/1200=2（上限 2.5 内）+ downloads 5000/5000=1（上限 1.5 内）
+  const heat = scoreMarketPlugin(plugin, empty);
+  assert.equal(Math.round(heat * 100) / 100, 3);
+  const liked = { ...empty, likedCategories: { ui: 1 }, likedAuthors: { a: 1 }, likedIds: { p1: 1 } };
+  // group(panel)=ui → +4；作者 +3；本插件 +12；热度 3
+  assert.equal(scoreMarketPlugin(plugin, liked), 4 + 3 + 12 + 3);
+  const disliked = { ...empty, dislikedCategories: { ui: 1 }, dislikedIds: { p1: 1 } };
+  // -7 - 30 + 3（负信号压过热度）
+  assert.equal(scoreMarketPlugin(plugin, disliked), -7 - 30 + 3);
+});
+
+serialTest('queryMarketplace：sort=preference 按画像排序、剔除「不感兴趣」、响应带画像', async () => {
+  await withTempHome(async home => {
+    await writeMarketIndex(home, [
+      { id: 'cold', name: 'cold', repo: 'o/cold', category: 'data', stars: 10, downloads: 10 },
+      { id: 'liked-cat', name: 'liked-cat', repo: 'o/liked-cat', category: 'ui', stars: 10, downloads: 10 },
+      { id: 'hated', name: 'hated', repo: 'o/hated', category: 'ui', stars: 9000, downloads: 9000 },
+    ]);
+    await writeMarketPreferences({ likedCategories: { ui: 1 }, dislikedIds: { hated: 1 } });
+    const result = await queryMarketplace({ sort: 'preference' });
+    assert.deepEqual(result.plugins.map(plugin => plugin.id), ['liked-cat', 'cold'], '命中画像的在前、不感兴趣的剔除');
+    assert.deepEqual(result.preferences.likedCategories, { ui: 1 }, '响应带当前画像');
+    const plain = await queryMarketplace({});
+    assert.equal(plain.plugins.length, 3, '普通查询不受画像影响');
+    assert.equal(plain.preferences, undefined, '普通查询不带画像字段');
+  });
+});
+
+serialTest('queryMarketplace：sort=reverse 逆着画像排序、仍剔除「不感兴趣」', async () => {
+  await withTempHome(async home => {
+    await writeMarketIndex(home, [
+      { id: 'liked', name: 'liked', repo: 'o/liked', category: 'ui', stars: 10, downloads: 10 },
+      { id: 'fresh', name: 'fresh', repo: 'o/fresh', category: 'data', stars: 10, downloads: 10 },
+      { id: 'hated', name: 'hated', repo: 'o/hated', category: 'ui', stars: 9000, downloads: 9000 },
+    ]);
+    await writeMarketPreferences({ likedCategories: { ui: 1 }, dislikedIds: { hated: 1 } });
+    const result = await queryMarketplace({ sort: 'reverse' });
+    assert.deepEqual(result.plugins.map(plugin => plugin.id), ['fresh', 'liked'], '平时喜欢的分类排到后面');
+    assert.deepEqual(result.preferences.likedCategories, { ui: 1 }, '响应带当前画像');
+    const liked = result.plugins.find(plugin => plugin.id === 'liked');
+    const fresh = result.plugins.find(plugin => plugin.id === 'fresh');
+    assert.ok(liked.preferenceScore > fresh.preferenceScore, 'preferenceScore 始终是顺口味分，不随反向排序取反');
+  });
+});
+
+serialTest('/preferences 路由：GET 读、save 增量写、reset 清空、坏 JSON 500', async () => {
+  await withTempHome(async () => {
+    const { routes } = boot();
+    const getRes = makeRes();
+    await routeOf(routes, '/dsh-plugin-manager/preferences').handler(makeReq('GET'), getRes);
+    assert.equal(statusOf(getRes), 200);
+    assert.deepEqual(jsonOf(getRes).preferences, emptyMarketPreferences());
+
+    const saveRes = makeRes();
+    await routeOf(routes, '/dsh-plugin-manager/preferences/save')
+      .handler(makeReq('POST', { body: { likedCategories: { ui: 1 } } }), saveRes);
+    assert.equal(statusOf(saveRes), 200);
+    assert.deepEqual(jsonOf(saveRes).preferences.likedCategories, { ui: 1 });
+    assert.deepEqual((await readMarketPreferences()).likedCategories, { ui: 1 }, 'save 要落盘');
+
+    const resetRes = makeRes();
+    await routeOf(routes, '/dsh-plugin-manager/preferences/reset')
+      .handler(makeReq('POST', { body: {} }), resetRes);
+    assert.equal(statusOf(resetRes), 200);
+    assert.deepEqual(jsonOf(resetRes).preferences, emptyMarketPreferences(), 'reset 清空全部');
+
+    const badRes = makeRes();
+    await routeOf(routes, '/dsh-plugin-manager/preferences/save')
+      .handler(makeReq('POST', { bodyThrows: new Error('断开') }), badRes);
+    assert.equal(statusOf(badRes), 500);
   });
 });

@@ -26,7 +26,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
    宿主页面带着一起滚（modal 下的滚动穿透）。 */
 .dsh-pm-backdrop{background:rgba(15,18,24,.32);inset:0;overflow:hidden;overscroll-behavior:contain;position:fixed;z-index:2147483000}
 /* 面板内部滚到底后，滚动链不回传给宿主页面。 */
-.dsh-pm-page{overscroll-behavior:contain;--pm-accent:#4f46e5;--pm-accent-fg:#ffffff;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.30);color:var(--dsw-alias-label-primary);display:flex;flex-direction:column;font-size:13px;height:min(920px,calc(100vh - 64px));left:50%;max-height:none;max-width:1240px;position:fixed;top:50%;transform:translate(-50%,-50%);width:min(1240px,calc(100vw - 64px));z-index:2147483001}
+.dsh-pm-page{overscroll-behavior:contain;--pm-accent:#4f46e5;--pm-accent-fg:#ffffff;--pm-ui-font:var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif);--pm-display-font:"Outfit","Plus Jakarta Sans","Inter",var(--pm-ui-font);--pm-mono-font:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.30);color:var(--dsw-alias-label-primary);display:flex;flex-direction:column;font-size:13px;height:min(920px,calc(100vh - 64px));left:50%;max-height:none;max-width:1240px;position:fixed;top:50%;transform:translate(-50%,-50%);width:min(1240px,calc(100vw - 64px));z-index:2147483001}
 /* 全屏：铺满窗口（无圆角、无边框）；内容区仍限宽居中，避免大屏上文字行长过长 */
 .dsh-pm-page:focus{outline:none}
 .dsh-pm-page.dsh-pm-full{inset:0;border:0;border-radius:0;height:100vh;left:0;max-height:none;max-width:none;top:0;transform:none;width:100vw}
@@ -42,7 +42,11 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 .dsh-pm-tool{background:transparent;border:0;border-radius:6px;color:var(--dsw-alias-label-secondary);cursor:pointer;font:inherit;font-size:13px;line-height:20px;padding:5px 10px}
 .dsh-pm-tool:hover{background:var(--dsw-alias-button-ghost-active-fill);color:inherit}
 .dsh-pm-tool:disabled{cursor:not-allowed;opacity:.5}
-.dsh-pm-close{font-size:20px;line-height:20px}
+.dsh-pm-header-action{align-items:center;appearance:none;background:transparent;border:0;border-radius:8px;box-sizing:border-box;color:var(--dsw-alias-label-secondary);cursor:pointer;display:inline-flex;flex:none;height:32px;justify-content:center;padding:0;width:32px}
+.dsh-pm-header-action:hover{background:var(--dsw-alias-button-ghost-active-fill);color:var(--dsw-alias-label-primary)}
+.dsh-pm-header-action:disabled{cursor:not-allowed;opacity:.5}
+.dsh-pm-header-action .dsh-pm-ic{display:inline-flex}
+.dsh-pm-close{line-height:1}
 .dsh-pm-body{flex:1;overflow-y:auto;padding:16px 18px 28px}
 .dsh-pm-error{background:rgba(220,50,47,.08);border-radius:6px;color:var(--dsw-alias-state-error-primary);font-size:12px;margin-bottom:10px;padding:8px 10px}
 .dsh-pm-toasts{display:flex;flex-direction:column;gap:8px;left:50%;max-width:min(520px,calc(100% - 48px));pointer-events:none;position:absolute;top:62px;transform:translateX(-50%);z-index:2147483003}
@@ -116,8 +120,15 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 @keyframes dsh-pm-spin{to{transform:rotate(360deg)}}
 /* 市场卡片：竖版（magpie pm-card）——图标+名称+安装按钮一行、两行摘要、一行元信息 */
 .dsh-pm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.dsh-pm-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0;padding:16px 17px 15px;transition:border-color .16s ease,box-shadow .16s ease}
-.dsh-pm-card:hover{border-color:color-mix(in srgb,var(--dsw-alias-label-primary) 16%,var(--dsw-alias-border-l2));box-shadow:0 4px 14px rgba(20,22,30,.08)}
+.dsh-pm-card{--card-tone:#64748b;background:radial-gradient(120% 78% at 0 0,color-mix(in srgb,var(--card-tone) 8%,transparent),transparent 52%),var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0;padding:16px 17px 15px;transition:border-color .16s ease,box-shadow .16s ease}
+.dsh-pm-card::before{background:linear-gradient(90deg,color-mix(in srgb,var(--card-tone) 70%,transparent),color-mix(in srgb,var(--card-tone) 12%,transparent));border-radius:0 0 999px 999px;content:"";height:3px;left:14px;pointer-events:none;position:absolute;right:14px;top:0}
+.dsh-pm-card.t-ui{--card-tone:#4f46e5}
+.dsh-pm-card.t-session{--card-tone:#0d9488}
+.dsh-pm-card.t-tools{--card-tone:#d97706}
+.dsh-pm-card.t-auto{--card-tone:#7c3aed}
+.dsh-pm-card.t-data{--card-tone:#0284c7}
+.dsh-pm-card.t-other{--card-tone:#64748b}
+.dsh-pm-card:hover{border-color:color-mix(in srgb,var(--card-tone) 24%,var(--dsw-alias-border-l2));box-shadow:0 4px 14px rgba(20,22,30,.08)}
 .dsh-pm-card-top{align-items:center;display:flex;gap:10px;min-width:0}
 /* 统一的图标块体系：每个图标都有 1px 描边 + 同色淡底 + 等比圆角。
    三档尺寸 sm/md/lg 只改大小，边框/圆角规则一致（圆角 = 尺寸 × 0.28）。 */
@@ -125,13 +136,14 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 .dsh-pm-icon-sm{height:28px;width:28px;border-radius:8px}
 .dsh-pm-icon-md{height:36px;width:36px;border-radius:10px}
 .dsh-pm-icon-lg{height:52px;width:52px;border-radius:15px}
+.dsh-pm-card .dsh-pm-icon-tile{background:color-mix(in srgb,var(--card-tone) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--card-tone) 20%,var(--dsw-alias-border-l2));color:color-mix(in srgb,var(--card-tone) 76%,var(--dsw-alias-label-primary))}
 .dsh-pm-card-who{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 .dsh-pm-card-name{color:var(--dsw-alias-label-primary);font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-pm-card-by{align-items:center;color:var(--dsw-alias-label-tertiary);display:flex;font-size:11px;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-pm-card-sum{-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--dsw-alias-label-secondary);display:-webkit-box;font-size:12.5px;line-height:1.5;margin:0;min-height:3em;overflow:hidden}
-.dsh-pm-card-meta{align-items:center;color:var(--dsw-alias-label-tertiary);display:flex;flex-wrap:wrap;font-size:11px;font-variant-numeric:tabular-nums;gap:8px;min-height:18px}
+.dsh-pm-card-by{align-items:center;color:var(--dsw-alias-label-secondary);display:flex;font-size:11.5px;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-pm-card-sum{-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--dsw-alias-label-secondary);display:-webkit-box;font-size:13px;height:calc(2 * 1.55em);line-height:1.55;margin:0;max-height:calc(2 * 1.55em);overflow:hidden}
+.dsh-pm-card-meta{align-items:center;color:var(--dsw-alias-label-secondary);display:flex;flex-wrap:wrap;font-size:11.5px;font-variant-numeric:tabular-nums;gap:8px;min-height:18px}
 .dsh-pm-card-ver{font-family:ui-monospace,SFMono-Regular,monospace;font-size:10.5px}
-.dsh-pm-card-meta .dsh-pm-chip{align-items:center;background:var(--dsw-alias-bg-layer-2);border:0;border-radius:5px;color:var(--dsw-alias-label-secondary);display:inline-flex;font-size:10.5px;gap:3px;height:17px;padding:0 6px}
+.dsh-pm-card-meta .dsh-pm-chip{align-items:center;background:color-mix(in srgb,var(--card-tone) 10%,transparent);border:1px solid color-mix(in srgb,var(--card-tone) 20%,transparent);border-radius:5px;color:color-mix(in srgb,var(--card-tone) 78%,var(--dsw-alias-label-primary));display:inline-flex;font-size:11px;gap:3px;height:18px;padding:0 6px}
 /* 安装按钮：三态严格等宽（安装 / 安装中… / 已安装），圆角 7px 不胖。
    参考 magpie 榜单：按钮是克制的小圆角描边块，不是全圆角胶囊。 */
 .dsh-pm-install,.dsh-pm-installed-tag{align-items:center;border-radius:13px;box-sizing:border-box;display:inline-flex;flex:none;font:inherit;font-size:12px;font-weight:600;gap:5px;height:26px;justify-content:center;line-height:1;min-width:64px;white-space:nowrap;padding:0}
@@ -148,13 +160,13 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 .dsh-pm-installed-tag{background:none;border:0;color:var(--dsw-alias-state-success-primary);min-width:0;padding:0 8px}
 .dsh-pm-cat{color:var(--dsw-alias-label-tertiary);font-size:11px}
 .dsh-pm-mask{background:rgba(20,22,30,.18);inset:0;position:absolute;z-index:2147483001}
-.dsh-pm-drawer{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 16px 44px rgba(20,22,30,.16),0 2px 8px rgba(20,22,30,.06),0 0 0 .5px rgba(20,22,30,.1);box-sizing:border-box;display:flex;flex-direction:column;height:auto;left:50%;max-height:calc(100% - 24px);overflow:auto;padding:0;position:absolute;top:50%;transform:translate(-50%,-50%);width:360px;z-index:2147483002}
+.dsh-pm-drawer{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 16px 44px rgba(20,22,30,.16),0 2px 8px rgba(20,22,30,.06),0 0 0 .5px rgba(20,22,30,.1);box-sizing:border-box;display:flex;flex-direction:column;height:auto;left:50%;max-height:calc(100% - 24px);overflow:auto;padding:0;position:absolute;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 24px));z-index:2147483002}
 .dsh-pm-drawer-head{display:flex;gap:10px;align-items:center}
 .dsh-pm-drawer-title{font-size:14.5px;font-weight:650;line-height:1.3}
 .dsh-pm-drawer-close{background:none;border:0;color:var(--dsw-alias-label-tertiary);cursor:pointer;font-size:15px;height:26px;width:26px}
 .dsh-pm-drawer-close:hover{background:var(--dsw-alias-bg-layer-2)}
 .dsh-pm-drawer-meta{color:var(--dsw-alias-label-tertiary);display:inline;font-size:11.5px;font-weight:400}
-.dsh-pm-drawer-desc{border-top:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;margin:0;padding:11px 16px}
+.dsh-pm-drawer-desc{border-top:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;margin:0;overflow-wrap:anywhere;padding:11px 16px}
 .dsh-pm-drawer-stats{border-top:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;line-height:18px;margin:0;padding:9px 16px}
 .dsh-pm-drawer-live{color:var(--dsw-alias-label-tertiary);font-size:11px;opacity:.75}
 .dsh-pm-drawer-actions{align-items:center;border-top:1px solid var(--dsw-alias-border-l2);display:flex;gap:10px;margin:0;padding:10px 16px 12px}
@@ -217,24 +229,25 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
    顶部一行、右列折到主列下方。 */
 .dsh-pm-frame{display:flex;flex:1;min-height:0}
 .dsh-pm-rail{flex:none;width:176px;border-right:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);padding:14px 8px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
-.dsh-pm-rail-title{font-size:10.5px;font-weight:600;letter-spacing:.05em;color:var(--dsw-alias-label-tertiary);padding:6px 14px 4px;text-transform:uppercase}
+.dsh-pm-rail-title{font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--dsw-alias-label-secondary);padding:6px 14px 4px;text-transform:uppercase}
 /* 左栏项：magpie 式浮框 —— border 始终占位（透明→可见），
    所以选中/悬停时几何完全不变，图标左边缘在三种状态下严格对齐。 */
-.dsh-pm-rail-item{align-items:center;background:transparent;border:1px solid transparent;border-radius:12px;box-sizing:border-box;color:var(--dsw-alias-label-secondary);cursor:pointer;display:flex;flex:0 0 auto;font:inherit;font-size:13px;gap:11px;height:40px;padding:0 13px;text-align:left;width:100%}
+.dsh-pm-rail-item{align-items:center;background:transparent;border:1px solid transparent;border-radius:12px;box-sizing:border-box;color:var(--dsw-alias-label-primary);cursor:pointer;display:flex;flex:0 0 auto;font:inherit;font-size:13px;gap:11px;height:40px;padding:0 13px;text-align:left;width:100%}
 .dsh-pm-rail-item:hover{background:var(--dsw-alias-button-ghost-active-fill);color:var(--dsw-alias-label-primary)}
 .dsh-pm-rail-item.on{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l2);box-shadow:0 2px 8px rgba(0,0,0,.10);color:var(--dsw-alias-label-primary);font-weight:600}
-.dsh-pm-rail-item .n{color:var(--dsw-alias-label-tertiary);font-size:11px;font-variant-numeric:tabular-nums;margin-left:auto}
+.dsh-pm-rail-item .n{color:var(--dsw-alias-label-secondary);font-size:11.5px;font-variant-numeric:tabular-nums;margin-left:auto}
 /* 可更新数量只是提示，不是导航项：做成「已安装」右侧的小胶囊，
    不再往左栏里塞第五个长得像导航按钮的控件。颜色取宿主 warn 语义 token，
    深浅主题跟随；也复用侧边栏角标的同一套观感。 */
 .dsh-pm-rail-badge{align-items:center;background:var(--dsw-alias-state-warn-tertiary);border:1px solid var(--dsw-alias-state-warn-primary);border-radius:999px;box-sizing:border-box;color:var(--dsw-alias-state-warn-label);display:inline-flex;flex:none;font-size:10.5px;font-variant-numeric:tabular-nums;height:16px;justify-content:center;line-height:16px;margin-left:auto;padding:0 6px;white-space:nowrap}
 .dsh-pm-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:24px;margin:0 auto;max-width:1360px;overflow-y:auto;padding:26px 30px 40px;width:100%}
+.dsh-pm-sticky-tools{background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l2);box-shadow:0 10px 18px -18px rgba(15,18,24,.28);display:flex;flex-direction:column;gap:10px;margin:-8px -6px 12px;padding:8px 6px 12px;position:sticky;top:0;z-index:8}
 /* SVG 线性图标：16 网格 / 1.5 描边 / currentColor，替代 emoji。 */
 .dsh-pm-ic{display:inline-flex;flex:none}
 /* 主列头部：标题 + 日期 + 搜索 + 刷新。 */
 .dsh-pm-mainhead{align-items:center;display:flex;gap:10px;flex:0 0 auto;flex-wrap:wrap}
 .dsh-pm-mainhead h2{color:var(--dsw-alias-label-primary);font-size:18px;font-weight:700;margin:0;letter-spacing:-.01em}
-.dsh-pm-mainhead .date{color:var(--dsw-alias-label-tertiary);font-size:12px}
+.dsh-pm-mainhead .date{color:var(--dsw-alias-label-secondary);font-size:12px}
 /* 推荐位（左）＋ 右列（下载榜/星标榜/待更新）。 */
 .dsh-pm-cols{align-items:start;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:14px;flex:0 0 auto}
 .dsh-pm-hero{background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--pm-accent) 9%,transparent),transparent 55%),var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;display:flex;gap:12px;padding:14px}
@@ -247,15 +260,19 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 .dsh-pm-rank{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden}
 .dsh-pm-rank-head{align-items:baseline;display:flex;gap:8px;padding:12px 16px 8px}
 .dsh-pm-rank-head h3{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:650;margin:0}
-.dsh-pm-rank-head .sub{color:var(--dsw-alias-label-tertiary);font-size:11px}
+.dsh-pm-rank-head .sub{color:var(--dsw-alias-label-secondary);font-size:11.5px}
 .dsh-pm-rank-row{align-items:center;display:flex;gap:12px;min-height:48px;padding:8px 16px}
+.dsh-pm-card,.dsh-pm-hero,.dsh-pm-rank-row{position:relative}
+.dsh-pm-open{appearance:none;background:none;border:0;cursor:pointer;inset:0;padding:0;position:absolute;z-index:0}
+.dsh-pm-card>*,.dsh-pm-hero>*,.dsh-pm-rank-row>*{position:relative;z-index:1}
+.dsh-pm-open:focus-visible{outline:2px solid var(--pm-accent);outline-offset:-2px}
 .dsh-pm-rank-row + .dsh-pm-rank-row{border-top:1px solid var(--dsw-alias-border-l2)}
 .dsh-pm-rank-row:hover{background:var(--dsw-alias-bg-layer-2)}
-.dsh-pm-rank-row .rk{color:var(--dsw-alias-label-tertiary);flex:none;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;width:16px}
+.dsh-pm-rank-row .rk{color:var(--dsw-alias-label-secondary);flex:none;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;width:16px}
 .dsh-pm-rank-row:nth-child(-n+3) .rk{color:var(--dsw-alias-state-warn-primary)}
 .dsh-pm-rank-row .who{flex:1;min-width:0}
 .dsh-pm-rank-row .nm{color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-pm-rank-row .sub{color:var(--dsw-alias-label-tertiary);font-size:11px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-pm-rank-row .sub{color:var(--dsw-alias-label-secondary);font-size:11.5px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 分类分区：标题 + 查看全部。 */
 .dsh-pm-sechead{align-items:baseline;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:9px}
 .dsh-pm-sechead h3{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:650;margin:0}
@@ -418,6 +435,9 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 .dsh-pm-ai-row .nm{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-pm-ai-row .why{color:var(--dsw-alias-label-tertiary);font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-pm-ai-row .meta{color:var(--dsw-alias-label-tertiary);display:flex;flex:none;font-size:11px;font-variant-numeric:tabular-nums;gap:10px}
+.dsh-pm-ai-row{position:relative}
+.dsh-pm-ai-row>.dsh-pm-open{position:absolute;inset:0;z-index:0}
+.dsh-pm-ai-row>*:not(.dsh-pm-open){position:relative;z-index:1}
 .dsh-pm-pager{align-items:center;display:flex;gap:10px;justify-content:center;padding:6px 0 2px}
 .dsh-pm-pager .more{align-items:center;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:16px;color:var(--dsw-alias-label-secondary);cursor:pointer;display:inline-flex;font:inherit;font-size:12.5px;font-weight:600;gap:6px;height:32px;padding:0 18px}
 .dsh-pm-pager .more:hover{border-color:var(--pm-accent);color:var(--pm-accent)}
@@ -426,18 +446,142 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 .dsh-pm-hero{align-items:flex-start;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;display:flex;gap:14px;padding:18px 20px;background:radial-gradient(120% 150% at 100% 0%,color-mix(in srgb,var(--pm-accent) 11%,transparent),transparent 58%),radial-gradient(90% 120% at 0% 100%,color-mix(in srgb,#7c5cd6 7%,transparent),transparent 60%),var(--dsw-alias-bg-layer-1)}
 .dsh-pm-hero-name{font-size:18px;letter-spacing:-.01em}
 .dsh-pm-hero-desc{font-size:13px;max-width:760px}
-.dsh-pm-hero-stats{gap:40px;margin-top:16px}
+.dsh-pm-hero-stats{gap:18px 36px;margin-top:16px}
+.dsh-pm-hero-actions{align-items:center;display:flex;gap:8px;margin-top:12px}
 .dsh-pm-hero-stats .s b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-.dsh-pm-hero-stats .s span{font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.dsh-pm-hero-stats .s span{font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+/* 推荐流（spotlight）：按需求方确认的浅色原型翻译。颜色/圆角/阴影取自原型，
+   不跟随宿主深浅主题；字体优先 Outfit/Inter/JetBrains Mono，缺字体回落系统中文。 */
+.dsh-pm-feed{background:#f7f8fa;border-radius:12px;container-type:inline-size;display:flex;flex-direction:column;gap:24px;min-width:0;padding:20px 24px 24px}
+.dsh-pm-feed-toolbar{align-items:center;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.dsh-pm-feed-toolbar .title{align-items:baseline;display:flex;gap:10px}
+.dsh-pm-feed-toolbar h2{color:#0f172a;font-family:var(--pm-display-font);font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0}
+.dsh-pm-feed-toolbar .meta{color:#526074;font-size:12px}
+.dsh-pm-feed-toolbar .tools{align-items:center;display:flex;flex:1;flex-wrap:wrap;gap:8px;justify-content:flex-end;min-width:0}
+.dsh-pm-feed-find{align-items:center;background:#f2f4f8;min-width:140px;border:1px solid #e2e8f0;border-radius:8px;color:#526074;display:flex;flex:1;gap:8px;height:32px;max-width:260px;padding:0 12px;transition:background .15s ease,border-color .15s ease}
+.dsh-pm-feed-find:focus-within{background:#fff;border-color:#4f46e5}
+.dsh-pm-feed-find input{background:none;border:0;color:#0f172a;flex:1;font-family:var(--pm-ui-font);font-size:13px;min-width:0;outline:none}
+.dsh-pm-feed-find input::placeholder{color:#526074}
+.dsh-pm-feed-btn{align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#0f172a;cursor:pointer;display:inline-flex;font-family:var(--pm-ui-font);font-size:12px;font-weight:500;gap:6px;height:32px;padding:0 12px;transition:background .15s ease,border-color .15s ease,color .15s ease,transform .15s ease}
+.dsh-pm-feed .dsh-pm-ic{transform:translateY(1px)}
+.dsh-pm-feed-btn,.dsh-pm-feed-like,.dsh-pm-feed-dislike,.dsh-pm-feed-action,.dsh-pm-feed-switch button,.dsh-pm-feed-badge,.dsh-pm-feed-spec,.dsh-pm-feed-kpi .lbl,.dsh-pm-feed-preview .row,.dsh-pm-feed-preview .foot,.dsh-pm-feed-hint{line-height:1}
+.dsh-pm-feed-btn:hover{background:#f2f4f8;border-color:#cbd5e1}
+.dsh-pm-feed-btn:active{transform:scale(.98)}
+.dsh-pm-feed-btn.brand{background:#4f46e5;border-color:#4f46e5;box-shadow:0 1px 2px rgba(79,70,229,.25),inset 0 1px 0 rgba(255,255,255,.16);color:#fff}
+.dsh-pm-feed-btn.brand:hover{background:#4338ca;border-color:#4338ca}
+.dsh-pm-feed-head{align-items:center;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.dsh-pm-feed-head .sub{color:#526074;font-size:12px}
+.dsh-pm-feed-hint{align-items:center;background:#eef2ff;border-radius:6px;color:#3730a3;display:inline-flex;font-size:11px;font-weight:500;gap:4px;padding:2px 8px}
+.dsh-pm-feed-head .count{color:#526074;font-family:var(--pm-mono-font);font-size:11px;font-variant-numeric:tabular-nums}
+.dsh-pm-feed-frame{background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -4px rgba(15,23,42,.05);height:372px;overflow:hidden}
+.dsh-pm-feed-track{cursor:grab;display:flex;height:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-behavior:smooth;scroll-snap-type:x mandatory;scrollbar-width:none}
+.dsh-pm-feed-track::-webkit-scrollbar{display:none}
+.dsh-pm-feed-track:focus-visible{outline:2px solid #4f46e5;outline-offset:-2px}
+.dsh-pm-feed-track.dragging{cursor:grabbing;scroll-behavior:auto;scroll-snap-type:none}
+.dsh-pm-feed-slide{background:#fff;display:flex;flex:0 0 100%;flex-direction:column;height:100%;justify-content:space-between;min-width:100%;scroll-snap-align:start}
+.dsh-pm-feed-card{display:flex;flex:1;flex-direction:column;min-height:0}
+.dsh-pm-feed-main{align-items:center;display:flex;flex:1;flex-wrap:wrap;gap:28px;justify-content:space-between;min-height:0;padding:20px 28px}
+.dsh-pm-feed-info{display:flex;flex:1;flex-direction:column;gap:12px;justify-content:center;min-width:0}
+.dsh-pm-feed-idrow{align-items:center;display:flex;gap:16px;min-width:0}
+.dsh-pm-feed-emblem{align-items:center;background:#eef2ff;border:1px solid rgba(79,70,229,.15);border-radius:12px;color:#4f46e5;display:flex;flex:none;height:56px;justify-content:center;width:56px}
+.dsh-pm-feed-idtext{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsh-pm-feed-badges{align-items:center;display:flex;flex-wrap:wrap;gap:6px}
+.dsh-pm-feed-badge{align-items:center;background:#f2f4f8;border-radius:999px;color:#475569;display:inline-flex;font-size:11px;font-weight:500;gap:4px;height:20px;padding:0 8px}
+.dsh-pm-feed-badge.reason{background:#ecfdf5;color:#065f46}
+.dsh-pm-feed-badge.ver{color:#526074;font-family:var(--pm-mono-font);font-variant-numeric:tabular-nums}
+.dsh-pm-feed-badge.installed{background:#eef2ff;color:#3730a3}
+.dsh-pm-feed-title{color:#0f172a;font-family:var(--pm-display-font);font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-pm-feed-by{color:#526074;font-family:var(--pm-mono-font);font-size:12px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-pm-feed-desc{-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#475569;display:-webkit-box;font-size:14px;line-height:1.625;margin:0;max-width:580px;overflow:hidden}
+.dsh-pm-feed-specs{display:grid;gap:8px;grid-template-columns:1fr 1fr;max-width:580px}
+.dsh-pm-feed-spec{align-items:center;background:#f2f4f8;border:1px solid #e2e8f0;border-radius:8px;color:#475569;display:flex;font-size:12px;gap:8px;min-width:0;padding:8px 12px}
+.dsh-pm-feed-spec>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-pm-feed-spec .key{background:#fff;border:1px solid #e2e8f0;border-radius:4px;color:#0f172a;flex:none;font-family:var(--pm-mono-font);font-size:11px;font-weight:600;padding:0 6px}
+.dsh-pm-feed-spec:nth-child(2) .ic{color:#059669}
+.dsh-pm-feed-spec:nth-child(3) .ic{color:#4f46e5}
+.dsh-pm-feed-spec:nth-child(4) .ic{color:#d97706}
+.dsh-pm-feed-kpis{display:flex;flex:none;flex-direction:column;gap:10px;width:336px}
+.dsh-pm-feed-kpis .grid{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+@container (max-width:900px){.dsh-pm-feed-kpis{display:none}.dsh-pm-feed-main{padding:18px 20px}.dsh-pm-feed-actions{padding-inline:20px}}
+@container (max-width:640px){.dsh-pm-feed-main{gap:16px;padding:16px}.dsh-pm-feed-specs{grid-template-columns:1fr}.dsh-pm-feed-title{white-space:normal}.dsh-pm-feed-actions{gap:8px;padding:10px 16px}}
+@media (max-width:1080px){.dsh-pm-feed-kpis{display:none}}
+.dsh-pm-feed-kpi{border-radius:12px;display:flex;flex-direction:column;gap:4px;padding:14px}
+.dsh-pm-feed-kpi.amber{background:rgba(255,251,235,.75);border:1px solid rgba(217,119,6,.2)}
+.dsh-pm-feed-kpi.emerald{background:rgba(236,253,245,.75);border:1px solid rgba(5,150,105,.2)}
+.dsh-pm-feed-kpi .lbl{align-items:center;display:flex;font-size:11px;font-weight:500;gap:6px}
+.dsh-pm-feed-kpi.amber .lbl{color:#92400e}
+.dsh-pm-feed-kpi.emerald .lbl{color:#065f46}
+.dsh-pm-feed-kpi b{color:#0f172a;font-family:var(--pm-display-font);font-size:24px;font-variant-numeric:tabular-nums;font-weight:700;line-height:1.1}
+.dsh-pm-feed-preview{background:#f2f4f8;border:1px solid #e2e8f0;border-radius:12px;display:flex;flex-direction:column;gap:8px;padding:12px}
+.dsh-pm-feed-preview .head{align-items:center;color:#475569;display:flex;font-size:11px;font-weight:500;justify-content:space-between}
+.dsh-pm-feed-preview .head .ver{color:#526074;font-family:var(--pm-mono-font)}
+.dsh-pm-feed-preview .row{align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:6px;display:flex;font-size:12px;gap:8px;justify-content:space-between;padding:6px 10px}
+.dsh-pm-feed-preview .row .mono{color:#4f46e5;font-family:var(--pm-mono-font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-pm-feed-preview .row .muted{color:#526074;flex:none;font-size:11px}
+.dsh-pm-feed-preview .foot{align-items:center;display:flex;font-size:11px;gap:8px;justify-content:space-between;padding-top:2px}
+.dsh-pm-feed-preview .match{align-items:center;color:#065f46;display:inline-flex;font-weight:500;gap:4px}
+.dsh-pm-feed-preview .foot .muted{color:#526074}
+.dsh-pm-feed-actions{align-items:center;background:rgba(242,244,248,.6);border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding:12px 28px}
+.dsh-pm-feed-actions .left,.dsh-pm-feed-actions .right{align-items:center;display:flex;gap:8px}
+.dsh-pm-feed-action{align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#0f172a;cursor:pointer;display:inline-flex;font-size:13px;font-weight:500;gap:6px;height:36px;padding:0 14px;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+.dsh-pm-feed-action:hover{background:#f2f4f8;border-color:#cbd5e1}
+.dsh-pm-feed-action:active{transform:scale(.98)}
+.dsh-pm-feed-actions .dsh-pm-install.feed-install{background:#4f46e5;border:1px solid #4f46e5;border-radius:8px;box-shadow:0 1px 2px rgba(79,70,229,.25),inset 0 1px 0 rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:500;height:36px;padding:0 16px}
+.dsh-pm-feed-actions .dsh-pm-install.feed-install:hover{background:#4338ca;border-color:#4338ca}
+.dsh-pm-feed-actions .dsh-pm-install.feed-install.busy{opacity:.75}
+.dsh-pm-feed-installed{align-items:center;background:#eef2ff;border:1px dashed #cbd5e1;border-radius:8px;color:#526074;display:inline-flex;font-size:13px;font-weight:500;gap:6px;height:36px;padding:0 16px}
+.dsh-pm-feed-like{align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#475569;cursor:pointer;display:inline-flex;font-size:13px;font-weight:500;gap:6px;height:36px;padding:0 14px;transition:all .15s ease}
+.dsh-pm-feed-like:hover{background:rgba(255,241,242,.5);border-color:rgba(225,29,72,.5);color:#9f1239}
+.dsh-pm-feed-like.on{background:#fff1f2;border-color:rgba(225,29,72,.4);color:#9f1239}
+.dsh-pm-feed-dislike{align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#475569;cursor:pointer;display:inline-flex;font-size:12px;font-weight:500;gap:5px;height:36px;padding:0 12px;transition:all .15s ease}
+.dsh-pm-feed-dislike:hover{background:#fff1f2;border-color:rgba(225,29,72,.35);color:#9f1239}
+.dsh-pm-feed-actions .divider{background:#e2e8f0;height:20px;width:1px}
+.dsh-pm-feed-switch{border:1px solid #e2e8f0;border-radius:8px;display:inline-flex;overflow:hidden}
+.dsh-pm-feed-switch button{align-items:center;background:#fff;border:0;color:#0f172a;cursor:pointer;display:inline-flex;font-size:12px;font-weight:500;gap:6px;height:36px;padding:0 12px}
+.dsh-pm-feed-switch button:hover{background:#eef2ff;color:#4f46e5}
+.dsh-pm-feed-switch button:disabled{background:#ebEEf4;color:#526074;cursor:not-allowed;opacity:.5}
+.dsh-pm-feed-skeleton{animation:dsh-pm-feed-pulse 1.8s ease-in-out infinite;background:#fff;border-left:1px solid #e2e8f0;display:flex;flex:0 0 340px;flex-direction:column;gap:12px;justify-content:center;padding:24px}
+.dsh-pm-feed-skeleton .bar{background:#ebEEf4;border-radius:6px;height:12px}
+.dsh-pm-feed-skeleton .bar.w60{width:60%}
+.dsh-pm-feed-skeleton .bar.w80{width:80%}
+@keyframes dsh-pm-feed-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.dsh-pm-feed-empty{align-items:center;color:#475569;display:flex;flex:0 0 100%;flex-direction:column;font-size:13px;gap:8px;justify-content:center;padding:32px;text-align:center}
+/* 口味画像抽屉：原型同款右侧贴边面板，复用现有 .dsh-pm-mask 遮罩。 */
+.dsh-pm-taste{background:#fff;border:1px solid #e2e8f0;border-radius:12px;bottom:16px;box-shadow:0 4px 20px -2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);display:flex;flex-direction:column;left:auto;overflow:hidden;position:absolute;right:16px;top:16px;transform:none;width:min(400px,calc(100% - 32px));z-index:2147483002}
+.dsh-pm-taste-head{align-items:center;border-bottom:1px solid #e2e8f0;display:flex;gap:8px;padding:14px 20px 12px}
+.dsh-pm-taste-head .ic{color:#4f46e5}
+.dsh-pm-taste-head strong{color:#0f172a;font-family:var(--pm-display-font);font-size:16px;font-weight:600;margin:0}
+.dsh-pm-taste-close{background:none;border:0;border-radius:8px;color:#475569;cursor:pointer;font-size:16px;height:32px;margin-left:auto;width:32px}
+.dsh-pm-taste-close:hover{background:#f2f4f8;color:#0f172a}
+.dsh-pm-taste-body{display:flex;flex:1;flex-direction:column;gap:20px;overflow-y:auto;padding:20px}
+.dsh-pm-taste-intro{color:#475569;font-size:12px;line-height:1.6;margin:0}
+.dsh-pm-taste-section{color:#0f172a;font-family:var(--pm-display-font);font-size:14px;font-weight:600;margin:0}
+.dsh-pm-taste-rows{display:flex;flex-direction:column;gap:12px}
+.dsh-pm-taste-row{display:flex;flex-direction:column;gap:4px}
+.dsh-pm-taste-label{align-items:center;color:#0f172a;display:flex;font-size:12px;font-weight:500;justify-content:space-between}
+.dsh-pm-taste-label span:last-child{color:#526074;font-family:var(--pm-mono-font);font-size:11px;font-weight:400}
+.dsh-pm-taste-bar{background:#ebEEf4;border-radius:999px;height:6px;overflow:hidden;width:100%}
+.dsh-pm-taste-bar i{background:#059669;border-radius:999px;display:block;height:100%}
+.dsh-pm-taste-bar i.neg{background:#e11d48}
+.dsh-pm-taste-chips{display:flex;flex-wrap:wrap;gap:6px}
+.dsh-pm-taste-chip{align-items:center;background:#f2f4f8;border:1px solid #e2e8f0;border-radius:6px;color:#0f172a;display:inline-flex;font-family:var(--pm-mono-font);font-size:11px;gap:4px;padding:4px 8px}
+.dsh-pm-taste-stat{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.dsh-pm-taste-box{background:#f2f4f8;border:1px solid #e2e8f0;border-radius:8px;padding:12px}
+.dsh-pm-taste-box b{color:#0f172a;display:block;font-family:var(--pm-mono-font);font-size:18px;font-variant-numeric:tabular-nums}
+.dsh-pm-taste-box span{color:#526074;font-size:11px}
+.dsh-pm-taste .divider{background:#e2e8f0;height:1px}
+.dsh-pm-taste-reset{background:none;border:1px solid rgba(225,29,72,.4);border-radius:8px;color:#9f1239;cursor:pointer;font:inherit;font-size:12px;font-weight:500;height:36px;width:100%}
+.dsh-pm-taste-reset:hover{background:#fff1f2}
 /* 两列榜单 */
 .dsh-pm-cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 /* 三列卡片栅格（发现页分区 / 分类视图共用） */
 .dsh-pm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 @media (max-width:900px){.dsh-pm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dsh-pm-cols2{grid-template-columns:1fr}}
+@media (max-width:640px){.dsh-pm-grid{grid-template-columns:minmax(0,1fr)}.dsh-pm-hero{padding:16px}.dsh-pm-hero-stats{gap:14px 20px}}
 /* 窄窗口：左栏收成顶部一行（内容区 < 860px 由容器查询兜不住时媒体查询兜底）。 */
 @media (max-width:860px){
   .dsh-pm-frame{flex-direction:column}
-  .dsh-pm-rail{border-right:0;border-bottom:1px solid var(--dsw-alias-border-l2);flex-direction:row;overflow-x:auto;padding:8px 10px;width:100%}
+  .dsh-pm-rail{border-right:0;border-bottom:1px solid var(--dsw-alias-border-l2);flex-direction:row;flex-wrap:wrap;gap:4px;padding:8px 10px;width:100%}
   .dsh-pm-rail-title{display:none}
   .dsh-pm-rail-item{flex:1 0 auto;justify-content:center;width:auto}
   .dsh-pm-rail-item .n,.dsh-pm-rail-badge{margin-left:3px}
@@ -446,7 +590,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
 
 }
 /* ── 详情小浮窗：紧凑卡片贴点击处弹出（替代侧边抽屉）── */
-.dsh-pm-drawer{border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.30);height:auto;left:50%;max-height:calc(100% - 24px);overflow:auto;padding:0;top:50%;transform:translate(-50%,-50%);width:360px}
+.dsh-pm-drawer{border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.30);height:auto;left:50%;max-height:calc(100% - 24px);overflow:auto;padding:0;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 24px))}
 .dsh-pm-drawer-head{align-items:center;padding:13px 16px 11px}
 .dsh-pm-drawer-desc{border-top:1px solid var(--dsw-alias-border-l2);margin:0;padding:11px 16px}
 .dsh-pm-drawer-stats{border-top:1px solid var(--dsw-alias-border-l2);margin:0;padding:9px 16px}
@@ -487,6 +631,12 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
      提取（scripts/patch-tabler-icons.mjs），键名沿用调用点旧名。 */
   const ICONS = {
     "install": "<g transform=\"translate(-4.125 -4.125) scale(1.3438)\" stroke-width=\"1.488\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M4 20l16 0\"/><path d=\"M12 14l0 -10\"/><path d=\"M12 14l4 -4\"/><path d=\"M12 14l-4 -4\"/></g>",
+    heart: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572\"/></g>",
+    shuffle: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M18 4l3 3l-3 3\"/><path d=\"M18 20l3 -3l-3 -3\"/><path d=\"M3 7h3a5 5 0 0 1 5 5a5 5 0 0 0 5 5h5\"/><path d=\"M21 7h-5a4.978 4.978 0 0 0 -3 1m-4 8a4.984 4.984 0 0 1 -3 1h-3\"/></g>",
+    info: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\"/><path d=\"M12 9h.01\"/><path d=\"M11 12h1v4h1\"/></g>",
+    tune: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\"/><path d=\"M6 4v4\"/><path d=\"M6 12v8\"/><path d=\"M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\"/><path d=\"M12 4v10\"/><path d=\"M12 18v2\"/><path d=\"M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\"/><path d=\"M18 4v1\"/><path d=\"M18 9v11\"/></g>",
+    thumbsdown: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M7 13v-8a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v7a1 1 0 0 0 1 1h3a4 4 0 0 1 4 4v1a2 2 0 0 0 4 0v-5h3a2 2 0 0 0 2 -2l-1 -5a2 3 0 0 0 -2 -2h-7a3 3 0 0 0 -3 3\"/></g>",
+    chartbar: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6\"/><path d=\"M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10\"/><path d=\"M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14\"/><path d=\"M4 20h14\"/></g>",
     search: "<g transform=\"translate(-2.333 -2.333) scale(1.1944)\" stroke-width=\"1.674\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0\"/><path d=\"M21 21l-6 -6\"/></g>",
     refresh: "<g transform=\"translate(-4.125 -4.125) scale(1.3438)\" stroke-width=\"1.488\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4\"/><path d=\"M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4\"/></g>",
     plus: "<g transform=\"translate(-6.429 -6.429) scale(1.5357)\" stroke-width=\"1.302\"><path d=\"M0 0h24v24H0z\" fill=\"none\" stroke=\"none\"/><path d=\"M12 5l0 14\"/><path d=\"M5 12l14 0\"/></g>",
@@ -672,6 +822,15 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
   }
   const categoryLabel = category => CATEGORY_LABELS[category] || category || '其他'
   const categoryIcon = category => CATEGORY_ICONS[category] || 'puzzle'
+  /* 与服务端 MARKET_GROUPS 同口径：配色按 6 个语义组收敛，避免 30+ 分类变成彩虹。 */
+  const CATEGORY_TONES = {
+    ui: 'ui', panel: 'ui', theme: 'ui', market: 'ui',
+    session: 'session', memory: 'session', notify: 'session',
+    tools: 'tools', tool: 'tools', dev: 'tools', cli: 'tools', skill: 'tools', search: 'tools',
+    workflow: 'auto', auto: 'auto', mcp: 'auto', agent: 'auto', gateway: 'auto', prompt: 'auto',
+    data: 'data', storage: 'data', usage: 'data', model: 'data',
+  }
+  const categoryTone = category => `t-${CATEGORY_TONES[category] || 'other'}`
   /* 插件名关键词 → 专属图标：卡片图标不再只看分类（同分类全是一个图标），
      按名称给有辨识度的那个（sidebar→侧栏、terminal→终端、token→仪表盘…），
      没命中再回落分类图标。规则按特异性排序，先命中先用。 */
@@ -1324,6 +1483,28 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     // 检索过程日志：流式事件逐条打印（步骤 + 模型输出片段），检索完保留供回看。
     const [aiLog, setAiLog] = React.useState([])
     const aiLogRef = React.useRef(null)
+    // 推荐流（替换「今日推荐」）：本地口味画像 + 横向 snap 轮播。
+    // feedPluginsRef 与 state 同步，供滚动/拖拽等事件闭包里读到最新列表。
+    const [marketPrefs, setMarketPrefs] = React.useState(null)
+    const [feedPlugins, setFeedPlugins] = React.useState([])
+    const [feedMode, setFeedMode] = React.useState('taste')
+    const [feedLoading, setFeedLoading] = React.useState(false)
+    const [feedError, setFeedError] = React.useState(false)
+    const [feedExhausted, setFeedExhausted] = React.useState(false)
+    const [feedSearch, setFeedSearch] = React.useState('')
+    const [feedIndex, setFeedIndex] = React.useState(0)
+    const [tasteOpen, setTasteOpen] = React.useState(false)
+    const [feedDragging, setFeedDragging] = React.useState(false)
+    const feedPluginsRef = React.useRef([])
+    const feedLoadingRef = React.useRef(false)
+    const feedExhaustedRef = React.useRef(false)
+    const feedRequestSeqRef = React.useRef(0)
+    const feedModeRef = React.useRef('taste')
+    // 顺口味/逆口味各自独立的分页游标：换一批多次点击会逐批往后取，不再重复同一页。
+    const feedOffsetsRef = React.useRef({ taste: 0, reverse: 0 })
+    const feedTrackRef = React.useRef(null)
+    const feedIndexRef = React.useRef(0)
+    const feedDragRef = React.useRef({ active: false, startX: 0, startScroll: 0 })
     // 全屏：面板铺满窗口（记住上次选择；localStorage 不可用时静默降级）。
     const [fullscreen, setFullscreen] = React.useState(() => {
       try { return window.localStorage.getItem('dsh-plugin-manager:fullscreen') === '1' } catch { return false }
@@ -1336,6 +1517,29 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     const [detail, setDetailState] = React.useState(null)
     const [detailPos, setDetailPos] = React.useState(null)
     const panelRef = React.useRef(null)
+    const marketScrollRef = React.useRef(null)
+    const discoverScrollRef = React.useRef(0)
+    const restoreDiscoverScrollRef = React.useRef(false)
+    const openMarketDrilldown = setter => value => {
+      if (value !== 'all' && category === 'all' && source === 'all') {
+        discoverScrollRef.current = marketScrollRef.current?.scrollTop ?? 0
+      }
+      if (value === 'all') restoreDiscoverScrollRef.current = true
+      setter(value)
+    }
+    React.useEffect(() => {
+      if (tab !== 'discover') return
+      const scrollNode = marketScrollRef.current
+      if (!scrollNode) return
+      if (category !== 'all' || source !== 'all') {
+        scrollNode.scrollTop = 0
+        return
+      }
+      if (restoreDiscoverScrollRef.current) {
+        scrollNode.scrollTop = discoverScrollRef.current
+        restoreDiscoverScrollRef.current = false
+      }
+    }, [category, source, tab])
     /* 详情浮窗跟手：打开时把点击点换算成面板内坐标；无坐标（键盘路径）时居中兜底。 */
     /// 详情里的 star / 下载量补查：社区清单里这两个字段是上游抓取的快照，新收录的
     /// 插件在快照里往往根本没这条数据（卡片只能显示 0）。这里只补用户点开的这一条，
@@ -1369,6 +1573,15 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
       setDetailPos(e && Number.isFinite(e.clientX) && pr ? { x: e.clientX - pr.left, y: e.clientY - pr.top } : null)
       if (plugin) loadLiveStats(plugin)
     }
+    // 整块卡片对鼠标友好，但对键盘用户不可达。这里保留整块点击，同时给空隙区
+    // 一个透明实体按钮：Tab 能进、Enter/Space 能开，可见的安装按钮仍保持自身行为。
+    const detailOpenButton = plugin => h('button', {
+      className: 'dsh-pm-open',
+      type: 'button',
+      tabIndex: 0,
+      'aria-label': `查看 ${plugin.repo || plugin.name} 详情`,
+      onClick: e => setDetail(plugin, e),
+    })
     const [busy, setBusyState] = React.useState('')
     // busy 的**同步**镜像：串行泵的 waitWhileDestructive 靠它决定「有没有破坏性
     // 操作在途」。原来只在渲染时同步 busyRef.current = busy —— setBusy('') 之后
@@ -1498,12 +1711,48 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
         // 失败就放开去重记录，下次搜索/翻页允许重试（服务端还有负缓存兜着）。
         .catch(() => { urls.forEach(url => liveStatsRequested.current.delete(url)) })
     }
+    /// npm 下载量单独刷新（服务端只查 npm，不碰 GitHub 配额）。界面统一标 /周，
+    /// 所以数据源必须是 npm last-week；列表页/推荐流/AI 结果都走这一条补查。
+    const downloadStatsRequested = React.useRef(new Set())
+    const patchStatsList = (list, stats) => (Array.isArray(list) ? list.map(item => {
+      if (!item || !item.url) return item
+      const live = stats[item.url]
+      if (!live) return item
+      const next = { ...item }
+      let changed = false
+      if (Number.isFinite(live.stars)) { next.stars = live.stars; changed = true }
+      if (Number.isFinite(live.downloads)) { next.downloads = live.downloads; changed = true }
+      return changed ? next : item
+    }) : list)
+    const requestDownloadStats = plugins => {
+      const urls = (plugins || [])
+        .filter(plugin => plugin && plugin.url && !downloadStatsRequested.current.has(plugin.url))
+        .map(plugin => plugin.url)
+        .slice(0, 20)
+      if (!urls.length) return
+      urls.forEach(url => downloadStatsRequested.current.add(url))
+      fetch('/dsh-plugin-manager/marketplace/stats?downloads=1&urls=' + encodeURIComponent(urls.join(',')), { cache: 'no-store' })
+        .then(r => r.json())
+        .then(v => {
+          if (!v || !v.stats) return
+          setMarket(current => mergeLiveStatsIntoMarket(current, v.stats))
+          if (feedPluginsRef.current.length > 0) {
+            feedPluginsRef.current = patchStatsList(feedPluginsRef.current, v.stats)
+            setFeedPlugins(feedPluginsRef.current)
+          }
+          setAiResult(current => current && Array.isArray(current.items)
+            ? { ...current, items: patchStatsList(current.items, v.stats) }
+            : current)
+        })
+        .catch(() => { urls.forEach(url => downloadStatsRequested.current.delete(url)) })
+    }
     const loadMarket = (overrides = {}) => fetch(marketQueryURL(overrides), { cache: 'no-store' })
       .then(r => r.json()).then(v => {
         if (v.error) throw Error(v.error)
         setMarket(stripOfficialMarket(v))
         setError('')
         requestLiveStats(v.plugins)
+        requestDownloadStats(v.plugins)
         // 索引过期、或还是旧版索引（没有官方插件来源）时自动重建一次，别让用户手动找按钮。
         if (v.stale && !autoRefreshed.current) { autoRefreshed.current = true; refreshMarket() }
       })
@@ -1537,6 +1786,234 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
       const timer = setTimeout(() => { loadMarket() }, 250)
       return () => clearTimeout(timer)
     }, [search, category, sort, source])
+    /// 推荐流：本地口味画像 + 服务端 `sort=preference` 打分。画像在服务端
+    /// preferences.json，客户端只做乐观更新 + 增量 POST；服务端是真相。
+    const FEED_PAGE_SIZE = 12
+    const FEED_FETCH_DEBOUNCE_MS = 250
+    const bumpWeightMap = (map, key, delta) => {
+      const next = { ...(map || {}) }
+      const id = String(key)
+      const weight = (next[id] || 0) + delta
+      if (weight > 0) next[id] = weight
+      else delete next[id]
+      return next
+    }
+    const loadFeedPreferences = () => fetch('/dsh-plugin-manager/preferences', { cache: 'no-store' })
+      .then(r => r.json()).then(v => { if (v.preferences) setMarketPrefs(v.preferences) })
+      .catch(() => { /* 无画像也不影响默认排序，静默回落 */ })
+    React.useEffect(() => { loadFeedPreferences() }, [])
+    const sendPreferenceDelta = patch => fetch('/dsh-plugin-manager/preferences/save', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).then(r => r.json()).then(v => { if (v.preferences) setMarketPrefs(v.preferences) })
+      .catch(() => { /* 网络失败时保留本地乐观值，下次操作再同步 */ })
+    const feedQueryURL = (offset, q) => {
+      const sort = feedModeRef.current === 'reverse' ? 'reverse' : 'preference'
+      const params = [['limit', FEED_PAGE_SIZE], ['offset', offset], ['q', q || ''], ['sort', sort]]
+      return '/dsh-plugin-manager/marketplace/query?' + params
+        .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+        .join('&')
+    }
+    const loadFeedPage = (offset, { append = true, force = false } = {}) => {
+      if (feedLoadingRef.current && !force) return
+      const mode = feedModeRef.current
+      const startOffset = Number.isFinite(offset) ? offset : feedOffsetsRef.current[mode]
+      feedLoadingRef.current = true
+      setFeedLoading(true)
+      setFeedError(false)
+      const seq = ++feedRequestSeqRef.current
+      fetch(feedQueryURL(startOffset, feedSearch), { cache: 'no-store' })
+        .then(r => r.json()).then(v => {
+          if (seq !== feedRequestSeqRef.current) return
+          if (v.error) throw Error(v.error)
+          if (v.preferences) setMarketPrefs(v.preferences)
+          const seen = new Set(feedPluginsRef.current.map(item => item.id))
+          const incoming = (Array.isArray(v.plugins) ? v.plugins : [])
+            .filter(item => item && item.id && !seen.has(item.id) && !isInstalledPlugin(item))
+          feedPluginsRef.current = append ? [...feedPluginsRef.current, ...incoming] : incoming
+          setFeedPlugins(feedPluginsRef.current)
+          feedOffsetsRef.current[mode] = startOffset + incoming.length
+          requestDownloadStats(incoming)
+          if (incoming.length === 0) {
+            // 逆口味批次翻完：从第一页重新开始，避免「换一批」点出一片空白。
+            if (mode === 'reverse' && startOffset > 0) {
+              feedOffsetsRef.current.reverse = 0
+              feedLoadingRef.current = false
+              setFeedLoading(false)
+              loadFeedPage(0, { append: false, force: true })
+              return
+            }
+            feedExhaustedRef.current = true
+            setFeedExhausted(true)
+          }
+        })
+        .catch(() => { if (seq === feedRequestSeqRef.current) setFeedError(true) })
+        .finally(() => {
+          if (seq !== feedRequestSeqRef.current) return
+          feedLoadingRef.current = false
+          setFeedLoading(false)
+        })
+    }
+    const resetFeed = () => {
+      feedRequestSeqRef.current += 1
+      feedPluginsRef.current = []
+      feedIndexRef.current = 0
+      feedExhaustedRef.current = false
+      setFeedPlugins([])
+      setFeedExhausted(false)
+      setFeedError(false)
+      setFeedIndex(0)
+      if (feedTrackRef.current) feedTrackRef.current.scrollLeft = 0
+    }
+    const slideFeedTo = index => {
+      const track = feedTrackRef.current
+      if (!track || feedPluginsRef.current.length === 0) return
+      let target = index
+      if (target >= feedPluginsRef.current.length) {
+        if (!feedExhaustedRef.current && !feedLoadingRef.current) loadFeedPage()
+        target = 0
+      }
+      if (target < 0) target = feedPluginsRef.current.length - 1
+      feedIndexRef.current = target
+      setFeedIndex(target)
+      track.scrollTo({ left: target * track.clientWidth, behavior: 'smooth' })
+    }
+    // 轮播交互：handler 放在组件作用域（JSX props），fake-runtime 测试能直接调用；
+    // 横滑只在 deltaX 足够大时切卡，垂直滚轮交给面板正常滚动（不用 preventDefault，
+    // React 对 onWheel 是被动监听，阻止默认会告警且无效）。
+    const feedWheelLockRef = React.useRef(0)
+    const handleFeedWheel = event => {
+      if (Math.abs(event.deltaX) < 12) return
+      const now = Date.now()
+      if (now - feedWheelLockRef.current < 220) return
+      feedWheelLockRef.current = now
+      slideFeedTo(feedIndexRef.current + (event.deltaX > 0 ? 1 : -1))
+    }
+    const handleFeedPointerDown = event => {
+      if (event.target?.closest?.('button, input, a')) return
+      feedDragRef.current = { active: true, startX: event.clientX, startScroll: feedTrackRef.current?.scrollLeft || 0 }
+      setFeedDragging(true)
+    }
+    const handleFeedWindowPointerMove = event => {
+      if (!feedDragRef.current.active) return
+      const track = feedTrackRef.current
+      if (track) track.scrollLeft = feedDragRef.current.startScroll - (event.clientX - feedDragRef.current.startX)
+    }
+    const handleFeedWindowPointerUp = event => {
+      if (!feedDragRef.current.active) return
+      feedDragRef.current.active = false
+      setFeedDragging(false)
+      const dx = event.clientX - feedDragRef.current.startX
+      slideFeedTo(feedIndexRef.current + (Math.abs(dx) > 48 ? (dx < 0 ? 1 : -1) : 0))
+    }
+    const handleFeedScroll = () => {
+      const track = feedTrackRef.current
+      if (!track || feedDragRef.current.active) return
+      const width = track.clientWidth || 1
+      const nearest = Math.round(track.scrollLeft / width)
+      if (nearest !== feedIndexRef.current && nearest >= 0 && nearest < feedPluginsRef.current.length) {
+        feedIndexRef.current = nearest
+        setFeedIndex(nearest)
+      }
+      if (nearest >= feedPluginsRef.current.length - 2 && !feedExhaustedRef.current && !feedLoadingRef.current) {
+        loadFeedPage()
+      }
+    }
+    // 拖拽的 move/up 挂 window（指针滑出轨道也能跟手）；用 ref 读加载状态避免闭包过期。
+    React.useEffect(() => {
+      window.addEventListener('pointermove', handleFeedWindowPointerMove)
+      window.addEventListener('pointerup', handleFeedWindowPointerUp)
+      return () => {
+        window.removeEventListener('pointermove', handleFeedWindowPointerMove)
+        window.removeEventListener('pointerup', handleFeedWindowPointerUp)
+      }
+    }, [feedPlugins.length])
+    // 打开发现页 / 搜索词变化时重置流并拉第一页（防抖和分类条搜索一致）。
+    React.useEffect(() => {
+      if (tab !== 'discover') return undefined
+      const timer = setTimeout(() => {
+        feedModeRef.current = 'taste'
+        setFeedMode('taste')
+        feedOffsetsRef.current = { taste: 0, reverse: 0 }
+        resetFeed()
+        loadFeedPage(0, { append: false })
+      }, FEED_FETCH_DEBOUNCE_MS)
+      return () => clearTimeout(timer)
+    }, [tab, feedSearch])
+    // 已安装的插件不再出现在推荐流：安装列表是异步加载的，首屏可能先渲染出来，
+    // 列表到位或安装完成后要把流里已安装的条目剔掉（AI 检索结果不在此列）。
+    React.useEffect(() => {
+      if (!feedPluginsRef.current.some(item => isInstalledPlugin(item))) return
+      feedPluginsRef.current = feedPluginsRef.current.filter(item => !isInstalledPlugin(item))
+      setFeedPlugins(feedPluginsRef.current)
+      const nextIndex = Math.min(feedIndexRef.current, Math.max(0, feedPluginsRef.current.length - 1))
+      feedIndexRef.current = nextIndex
+      setFeedIndex(nextIndex)
+    }, [installed])
+    const toggleFeedLike = plugin => {
+      if (!plugin) return
+      const liked = Boolean(marketPrefs?.likedIds?.[plugin.id])
+      const delta = liked ? -1 : 1
+      const group = CATEGORY_TONES[plugin.category] || 'other'
+      setMarketPrefs(current => ({
+        ...current,
+        likedIds: bumpWeightMap(current?.likedIds, plugin.id, delta),
+        likedCategories: bumpWeightMap(current?.likedCategories, group, delta),
+        likedAuthors: bumpWeightMap(current?.likedAuthors, plugin.author, delta * 0.5),
+      }))
+      sendPreferenceDelta({
+        likedIds: { [plugin.id]: delta },
+        likedCategories: { [group]: delta },
+        likedAuthors: { [plugin.author]: delta * 0.5 },
+      })
+      toast('success', liked ? '已取消喜欢' : `已记住：你喜欢「${CATEGORY_LABELS[group] || group}」类插件`)
+    }
+    const dislikeFeedItem = plugin => {
+      if (!plugin) return
+      const group = CATEGORY_TONES[plugin.category] || 'other'
+      feedPluginsRef.current = feedPluginsRef.current.filter(item => item.id !== plugin.id)
+      setFeedPlugins(feedPluginsRef.current)
+      if (feedIndexRef.current >= feedPluginsRef.current.length) {
+        feedIndexRef.current = Math.max(0, feedPluginsRef.current.length - 1)
+        setFeedIndex(feedIndexRef.current)
+      }
+      setMarketPrefs(current => ({
+        ...current,
+        dislikedIds: bumpWeightMap(current?.dislikedIds, plugin.id, 1),
+        dislikedCategories: bumpWeightMap(current?.dislikedCategories, group, 1),
+        dislikedAuthors: bumpWeightMap(current?.dislikedAuthors, plugin.author, 0.5),
+        likedCategories: bumpWeightMap(current?.likedCategories, group, -0.5),
+      }))
+      sendPreferenceDelta({
+        dislikedIds: { [plugin.id]: 1 },
+        dislikedCategories: { [group]: 1 },
+        dislikedAuthors: { [plugin.author]: 0.5 },
+        likedCategories: { [group]: -0.5 },
+      })
+      slideFeedTo(feedIndexRef.current)
+      toast('info', '已减少同类推荐')
+    }
+    const resetTasteProfile = () => {
+      fetch('/dsh-plugin-manager/preferences/reset', { method: 'POST' })
+        .then(r => r.json()).then(v => setMarketPrefs(v.preferences || null)).catch(() => {})
+      feedModeRef.current = 'taste'
+      setFeedMode('taste')
+      feedOffsetsRef.current = { taste: 0, reverse: 0 }
+      resetFeed()
+      loadFeedPage(0, { append: false })
+      toast('info', '口味画像已清空，推荐回到热度基线')
+    }
+    const feedReasonOf = plugin => {
+      if (feedMode === 'reverse') return '换换口味 · 试试新类型'
+      if (!marketPrefs) return '近期热门'
+      if (marketPrefs.likedIds?.[plugin.id]) return '因为你喜欢'
+      const authorWeight = marketPrefs?.likedAuthors?.[plugin.author] || 0
+      const groupWeight = marketPrefs?.likedCategories?.[CATEGORY_TONES[plugin.category] || 'other'] || 0
+      if (authorWeight > 0) { return '你喜欢这位作者' }
+      if (groupWeight > 0) { return '你喜欢这个分类' }
+      return '近期热门'
+    }
     // 打开面板立刻读一次更新缓存；服务端若正在后台刷新（首轮检测），就等它跑完再显示。
     React.useEffect(() => { pollUpdates().then(applyUpdates) }, [])
     /// 插件源清单与国内加速状态：打开面板读一次；源页操作后重读。
@@ -2293,6 +2770,10 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
       [installed, coreLayers]
     )
     const coreLayerIndex = React.useMemo(() => coreLayers.map(name => normalizedName(name)), [coreLayers])
+    // 安装列表是异步加载的；推荐流的防抖回调可能早于它，闭包里会拿到空索引。
+    // 用 ref 保证任何时刻调用 isInstalledPlugin 都按最新安装态判断。
+    const installedIndexRef = React.useRef(installedIndex)
+    installedIndexRef.current = installedIndex
     /// 是不是 dsh 运行时自带的层。它们算「已装」，但不是用户装的、也不在
     /// 「已安装」列表里；卡片上必须换一种说法，否则用户去列表里找不到（「对不上」）。
     const isCoreLayerPlugin = plugin => {
@@ -2303,16 +2784,17 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     }
     const isInstalledPlugin = plugin => {
       if (!plugin) return false
+      const index = installedIndexRef.current
       const repo = normalizedName(plugin.repo)
       if (!repo) return false
-      if (installedIndex.some(name => name === repo || name.endsWith(repo))) return true
+      if (index.some(name => name === repo || name.endsWith(repo))) return true
       // 再比整个 name（含作者），以及 url 里的仓库名兜底。
       const whole = normalizedName(plugin.name)
-      if (whole && installedIndex.some(name => name === whole || name.endsWith(whole))) return true
+      if (whole && index.some(name => name === whole || name.endsWith(whole))) return true
       // 最后按安装响应里服务端回报的实际包名（installedAs）精确比对：市场名与包名
       // 可能毫无字面关联（tt-a1i/archify#… → @tt-a1i/archify-dsh），上面两步都够不到。
       const known = installedAsRef.current[plugin.id]
-      if (known && installedIndex.includes(known)) return true
+      if (known && index.includes(known)) return true
       return false
     }
 
@@ -2500,14 +2982,18 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
       const isInstalled = isInstalledPlugin(plugin)
       const status = installStatus[plugin.id]
           // 卡片竖版（v3）：着色图标块 + 名称/作者 + 安装按钮一行，两行摘要，彩色分类 chip 一行。
-      return h('div', { className: 'dsh-pm-card', key: plugin.id, onClick: (e) => setDetail(plugin, e) },
+      return h('div', { className: `dsh-pm-card ${categoryTone(plugin.category)}`, key: plugin.id, onClick: (e) => setDetail(plugin, e) },
+        detailOpenButton(plugin),
         h('div', { className: 'dsh-pm-card-top' },
           h('div', { className: 'dsh-pm-icon-tile dsh-pm-icon-md' }, icon(pluginIcon(plugin), 18)),
           h('div', { className: 'dsh-pm-card-who' },
             h('div', { className: 'dsh-pm-card-name' }, plugin.repo || plugin.name),
             h('div', { className: 'dsh-pm-card-by' }, h('span', null, plugin.author || plugin.name))),
           installButton(plugin, { status, disabled: batchRunning })),
-        h('p', { className: 'dsh-pm-card-sum' }, descOf(plugin, true) || descOf(plugin) || '暂无描述'),
+        h('p', {
+          className: 'dsh-pm-card-sum',
+          title: descOf(plugin, true) || descOf(plugin) || '',
+        }, descOf(plugin, true) || descOf(plugin) || '暂无描述'),
         h('div', { className: 'dsh-pm-card-meta' },
           h('span', { className: 'dsh-pm-card-chip' }, icon(categoryIcon(plugin.category), 10), categoryLabel(plugin.category)),
           h('span', null, `★ ${formatNumber(plugin.stars)}`),
@@ -2559,6 +3045,58 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
         h('div', { className: 'dsh-pm-drawer-actions' },
           isInstalledPlugin(detail) || installStatus[detail.id] ? null : installButton(detail, { status: installStatus[detail.id], disabled: batchRunning || busyOther }),
           detail.url ? h('a', { className: 'dsh-pm-drawer-link', href: detail.url, target: '_blank', rel: 'noreferrer' }, '在 GitHub 上查看 ↗') : null))] : null
+    // 口味画像抽屉：absolute 面板内弹层，遮罩复用 .dsh-pm-mask。
+    const tasteGroups = ['ui', 'session', 'tools', 'auto', 'data', 'other']
+    const tasteAuthorEntries = (() => {
+      const scores = new Map()
+      for (const [author, weight] of Object.entries(marketPrefs?.likedAuthors || {})) {
+        scores.set(author, (scores.get(author) || 0) + weight - (marketPrefs?.dislikedAuthors?.[author] || 0))
+      }
+      for (const [author, weight] of Object.entries(marketPrefs?.dislikedAuthors || {})) {
+        if (!scores.has(author)) scores.set(author, -(marketPrefs?.likedAuthors?.[author] || 0) + weight)
+      }
+      return [...scores.entries()].filter(([, weight]) => weight !== 0).sort((a, b) => b[1] - a[1]).slice(0, 6)
+    })()
+    const tasteDrawer = tasteOpen ? [
+      h('div', { className: 'dsh-pm-mask', onClick: () => setTasteOpen(false), 'aria-hidden': true }),
+      h('div', { className: 'dsh-pm-taste' },
+        h('div', { className: 'dsh-pm-taste-head' },
+          icon('tune', 18),
+          h('strong', null, '口味画像'),
+          h('span', { style: { flex: 1 } }),
+          h('button', { className: 'dsh-pm-taste-close', onClick: () => setTasteOpen(false), 'aria-label': '关闭口味画像' }, '×')),
+        h('div', { className: 'dsh-pm-taste-body' },
+          h('p', { className: 'dsh-pm-taste-intro' }, '根据你安装和点「喜欢」/「不感兴趣」的记录整理，只保存在本机不上传。'),
+          h('h4', { className: 'dsh-pm-taste-section' }, '分类倾向'),
+          h('div', { className: 'dsh-pm-taste-rows' },
+            ...tasteGroups.map(groupId => {
+              const like = marketPrefs?.likedCategories?.[groupId] || 0
+              const dislike = marketPrefs?.dislikedCategories?.[groupId] || 0
+              const total = like + dislike || 1
+              const pct = Math.round(like / total * 100)
+              return h('div', { className: 'dsh-pm-taste-row', key: groupId },
+                h('div', { className: 'dsh-pm-taste-label' },
+                  h('span', null, CATEGORY_LABELS[groupId] || groupId),
+                  h('span', null, `喜欢 ${pct}%`)),
+                h('div', { className: 'dsh-pm-taste-bar' },
+                  h('i', { className: pct < 40 ? 'neg' : '', style: { width: `${pct}%` } })))
+            })),
+          h('div', { className: 'divider', 'aria-hidden': true }),
+          h('h4', { className: 'dsh-pm-taste-section' }, '作者倾向'),
+          tasteAuthorEntries.length === 0
+            ? h('span', { className: 'dsh-pm-taste-intro' }, '暂无明显作者倾向')
+            : h('div', { className: 'dsh-pm-taste-chips' }, tasteAuthorEntries.map(([author, weight]) =>
+                h('span', { className: 'dsh-pm-taste-chip', key: author },
+                  author,
+                  h('span', { style: { color: weight > 0 ? '#059669' : '#e11d48' } }, weight > 0 ? `+${weight}` : String(weight))))),
+          h('div', { className: 'divider', 'aria-hidden': true }),
+          h('div', { className: 'dsh-pm-taste-stat' },
+            h('div', { className: 'dsh-pm-taste-box' }, h('b', null, String(Object.keys(marketPrefs?.likedIds || {}).length)), h('span', null, '喜欢的插件')),
+            h('div', { className: 'dsh-pm-taste-box' }, h('b', null, String(installed.length)), h('span', null, '已安装插件')),
+            h('div', { className: 'dsh-pm-taste-box' }, h('b', null, String(feedPlugins.length)), h('span', null, '本次已加载')),
+            h('div', { className: 'dsh-pm-taste-box' }, h('b', null, String(Object.keys(marketPrefs?.likedCategories || {}).filter(key => (marketPrefs.likedCategories[key] || 0) > 0).length)), h('span', null, '偏好分类数'))),
+          h('button', { className: 'dsh-pm-taste-reset', onClick: resetTasteProfile }, '清空口味画像'))),
+    ] : null
 
     // 队列状态条：只在有安装任务时出现；完成后随 installTotalRef 清零消失。
     const installingNow = installTotalRef.current - queueView.length + 1
@@ -2571,16 +3109,15 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
             queueView.length > 1 ? `，还有 ${queueView.length - 1} 个排队` : ''))
       : null
 
-    // ── 发现页：推荐位 + 双榜（右列）+ 分类筛选 + 卡片栅格 + sticky 手动安装行 ──
-    // 服务端已按当日轮换 featured；客户端只挑第一个未安装项，两榜仍直接用服务端榜单。
-    const heroCandidates = marketFeatured.filter(p => p && !isInstalledPlugin(p) && !installStatus[p.id])
-    const hero = heroCandidates[0] || marketFeatured[0] || null
+    // ── 发现页：推荐流（替换「今日推荐」单卡）+ 双榜 + 分类筛选 + 卡片栅格 ──
+    // 推荐流由服务端 sort=preference 按口味画像排序；「不感兴趣」直接从本会话移除。
     const topDownloads = marketTopDownloads
     const topStars = marketTopStars
     const rankRow = (plugin, rank) => {
       const isInstalled = isInstalledPlugin(plugin)
       const status = installStatus[plugin.id]
       return h('div', { className: 'dsh-pm-rank-row', key: plugin.id, onClick: (e) => setDetail(plugin, e) },
+        detailOpenButton(plugin),
         h('span', { className: 'rk', 'aria-hidden': true }, String(rank)),
         h('div', { className: 'dsh-pm-icon-tile dsh-pm-icon-sm' }, icon(pluginIcon(plugin), 16)),
         h('div', { className: 'who' },
@@ -2591,23 +3128,150 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     const rankCard = (title, sub, list, keyPrefix) => h('div', { className: 'dsh-pm-rank', key: keyPrefix },
       h('div', { className: 'dsh-pm-rank-head' }, h('h3', null, title), h('span', { className: 'sub' }, sub)),
       list.length === 0 ? h('div', { className: 'dsh-pm-empty' }, '暂无数据') : list.map((p, i) => rankRow(p, i + 1)))
-    const heroCard = hero
-      ? h('div', { className: 'dsh-pm-hero', onClick: (e) => setDetail(hero, e) },
-          h('div', { className: 'dsh-pm-icon-tile dsh-pm-icon-lg' }, icon(pluginIcon(hero), 30)),
-          h('div', { className: 'who' },
-            h('div', { className: 'dsh-pm-hero-tag' }, '今日推荐'),
-            h('div', { className: 'dsh-pm-hero-name' }, hero.repo || hero.name,
-              h('span', { className: 'dsh-pm-verified' }, icon('shield', 12), 'dsh 社区')),
-            h('p', { className: 'dsh-pm-hero-desc' }, descOf(hero, true) || descOf(hero) || '暂无描述'),
-            h('div', { className: 'dsh-pm-hero-stats' },
-              h('div', { className: 's' }, h('b', null, `${formatNumber(hero.downloads)}/周`), h('span', null, '上周下载')),
-              h('div', { className: 's' }, h('b', null, formatNumber(hero.stars)), h('span', null, '星标')),
-              h('div', { className: 's' }, h('b', null, categoryLabel(hero.category)), h('span', null, '类型')),
-              hero.version ? h('div', { className: 's' }, h('b', null, `v${hero.version}`), h('span', null, '版本')) : null),
-            h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px', alignItems: 'center' } },
-              installButton(hero, { status: installStatus[hero.id], disabled: batchRunning || busyOther }),
-              )))
-      : null
+    const feedCard = plugin => {
+      const isInstalled = isInstalledPlugin(plugin)
+      const status = installStatus[plugin.id]
+      const liked = Boolean(marketPrefs?.likedIds?.[plugin.id])
+      const score = Number(plugin.preferenceScore) || 0
+      const matchPct = Math.round(Math.min(98, Math.max(72, 78 + score * 1.4)))
+      const reverseMode = feedMode === 'reverse'
+      const cat = categoryLabel(plugin.category)
+      return h('section', { className: 'dsh-pm-feed-slide', key: plugin.id, 'aria-label': `${plugin.repo || plugin.name} 推荐卡` },
+        h('div', { className: 'dsh-pm-feed-card' },
+          h('div', { className: 'dsh-pm-feed-main' },
+            h('div', { className: 'dsh-pm-feed-info' },
+              h('div', { className: 'dsh-pm-feed-idrow' },
+                h('div', { className: 'dsh-pm-feed-emblem' }, icon(pluginIcon(plugin), 28)),
+                h('div', { className: 'dsh-pm-feed-idtext' },
+                  h('div', { className: 'dsh-pm-feed-badges' },
+                    h('span', { className: 'dsh-pm-feed-badge reason' }, icon('sparkle', 12), feedReasonOf(plugin)),
+                    h('span', { className: 'dsh-pm-feed-badge' }, cat),
+                    plugin.version ? h('span', { className: 'dsh-pm-feed-badge ver' }, `v${plugin.version}`) : null,
+                    isInstalled ? h('span', { className: 'dsh-pm-feed-badge installed' }, icon('check', 12), '已安装') : null),
+                  h('h3', { className: 'dsh-pm-feed-title' }, plugin.name || plugin.repo),
+                  h('p', { className: 'dsh-pm-feed-by' }, `@${plugin.author || plugin.name} · ${plugin.repo || plugin.name}`))),
+              h('p', { className: 'dsh-pm-feed-desc', title: descOf(plugin, true) || descOf(plugin) || '' },
+                descOf(plugin, true) || descOf(plugin) || '暂无描述'),
+              h('div', { className: 'dsh-pm-feed-specs' },
+                h('div', { className: 'dsh-pm-feed-spec' },
+                  h('span', { className: 'key' }, plugin.version ? `v${plugin.version}` : '—'),
+                  h('span', null, '当前版本')),
+                h('div', { className: 'dsh-pm-feed-spec' }, icon('shield', 15), h('span', null, '本地插件管理器')),
+                h('div', { className: 'dsh-pm-feed-spec' }, icon('cube', 15), h('span', null, `${cat}类插件`)),
+                h('div', { className: 'dsh-pm-feed-spec' }, icon('shield', 15),
+                  h('span', null, plugin.url ? 'GitHub 来源' : '社区索引来源')))),
+            h('div', { className: 'dsh-pm-feed-kpis', 'aria-label': '插件数据' },
+              h('div', { className: 'grid' },
+                h('div', { className: 'dsh-pm-feed-kpi amber' },
+                  h('div', { className: 'lbl' }, icon('star', 17), h('span', null, 'Star 数')),
+                  h('b', null, formatNumber(plugin.stars))),
+                h('div', { className: 'dsh-pm-feed-kpi emerald' },
+                  h('div', { className: 'lbl' }, icon('download', 17), h('span', null, '下载量')),
+                  h('b', null, formatNumber(plugin.downloads)))),
+              h('div', { className: 'dsh-pm-feed-preview' },
+                h('div', { className: 'head' },
+                  h('span', null, '插件信息'),
+                  h('span', { className: 'ver' }, plugin.version ? `v${plugin.version}` : '—')),
+                h('div', { className: 'row' },
+                  h('span', { className: 'mono' }, `/${String(plugin.repo || plugin.name).split('-')[0]}`),
+                  h('span', { className: 'muted' }, cat)),
+                h('div', { className: 'row' },
+                  h('span', { className: 'mono' }, `@${plugin.author || plugin.name}`),
+                  h('span', { className: 'muted' }, '作者')),
+                h('div', { className: 'foot' },
+                  h('span', { className: 'match' }, icon('tune', 13),
+                    reverseMode ? '逆口味批次 · 换换新类型' : `本地偏好匹配 ${matchPct}%`),
+                  h('span', { className: 'muted' }, '仅本机计算')))))),
+        h('div', { className: 'dsh-pm-feed-actions' },
+          h('div', { className: 'left' },
+            isInstalled
+              ? h('span', { className: 'dsh-pm-feed-installed' }, icon('check', 16), '已安装')
+              : installButton(plugin, { status, disabled: batchRunning || busyOther, extraClass: 'feed-install' }),
+            h('button', { className: 'dsh-pm-feed-action', onClick: e => { e?.stopPropagation(); setDetail(plugin, e) } },
+              icon('info', 15), '查看详情')),
+          h('div', { className: 'right' },
+            h('button', {
+              className: `dsh-pm-feed-like${liked ? ' on' : ''}`,
+              onClick: () => toggleFeedLike(plugin),
+              'aria-pressed': liked ? 'true' : 'false',
+            }, icon('heart', 16), liked ? '已喜欢' : '喜欢'),
+            h('button', { className: 'dsh-pm-feed-dislike', onClick: () => dislikeFeedItem(plugin), title: '减少同类推荐' },
+              icon('thumbsdown', 16), '不感兴趣'),
+            h('span', { className: 'divider', 'aria-hidden': true }),
+            h('div', { className: 'dsh-pm-feed-switch', role: 'group', 'aria-label': '左右无限切换推荐' },
+              h('button', {
+                disabled: feedPlugins.length <= 1,
+                onClick: () => slideFeedTo(feedIndexRef.current - 1),
+                'aria-label': '上一条插件',
+              }, icon('back', 16), h('span', null, '上一条')),
+              h('span', { className: 'divider', 'aria-hidden': true }),
+              h('button', {
+                disabled: feedPlugins.length <= 1,
+                onClick: () => slideFeedTo(feedIndexRef.current + 1),
+                'aria-label': '下一条插件',
+              }, h('span', null, '下一条'), icon('chev', 16))))))
+    }
+    const feedTrack = h('div', {
+      className: `dsh-pm-feed-track${feedDragging ? ' dragging' : ''}`,
+      ref: feedTrackRef,
+      tabIndex: 0,
+      role: 'region',
+      'aria-label': '推荐流，可用左右方向键切换',
+      onWheel: handleFeedWheel,
+      onPointerDown: handleFeedPointerDown,
+      onScroll: handleFeedScroll,
+      onKeyDown: event => {
+        if (event.key === 'ArrowRight') { event.preventDefault(); slideFeedTo(feedIndexRef.current + 1) }
+        else if (event.key === 'ArrowLeft') { event.preventDefault(); slideFeedTo(feedIndexRef.current - 1) }
+      },
+    },
+      feedPlugins.map(feedCard),
+      feedLoading ? h('div', { className: 'dsh-pm-feed-skeleton', 'aria-hidden': true },
+        h('div', { className: 'bar w60' }), h('div', { className: 'bar' }), h('div', { className: 'bar w80' })) : null,
+      feedError ? h('div', { className: 'dsh-pm-feed-empty' },
+        h('div', null, '加载下一批失败'),
+        h('button', { className: 'dsh-pm-feed-btn', style: { margin: '10px auto 0' }, onClick: () => loadFeedPage() }, '重新加载')) : null,
+      !feedLoading && !feedError && feedPlugins.length === 0
+        ? h('div', { className: 'dsh-pm-feed-empty' }, feedSearch.trim() ? '没有匹配的推荐插件' : '市场索引还在加载，稍等一下')
+        : null)
+    const heroCard = h('section', { className: 'dsh-pm-feed', 'aria-label': '为你推荐' },
+      h('div', { className: 'dsh-pm-feed-toolbar' },
+        h('div', { className: 'title' },
+          h('h2', null, '为你推荐'),
+          h('span', { className: 'meta' }, feedSearch.trim()
+            ? `“${feedSearch.trim()}” 的无限推荐`
+            : feedMode === 'reverse' ? '逆着你的口味挑的 · 换换新类型' : '按你的口味实时排序')),
+        h('div', { className: 'tools' },
+          h('label', { className: 'dsh-pm-feed-find' },
+            icon('search', 16),
+            h('input', {
+              value: feedSearch,
+              onChange: e => setFeedSearch(e.target.value),
+              placeholder: '搜索插件、作者或关键词…',
+              'aria-label': '搜索推荐插件',
+            })),
+          h('button', {
+            className: 'dsh-pm-feed-btn',
+            title: '逆着你的口味挑一批没看过的插件',
+            onClick: () => {
+              const wasReverse = feedModeRef.current === 'reverse'
+              feedModeRef.current = 'reverse'
+              setFeedMode('reverse')
+              // 反口味批次轮完了就从头再来，避免每次点都拿到空页。
+              if (feedExhaustedRef.current && wasReverse) feedOffsetsRef.current.reverse = 0
+              resetFeed()
+              loadFeedPage(undefined, { append: false, force: true })
+              toast('info', wasReverse ? '再换一批逆口味的推荐' : '已切换为逆口味推荐')
+            },
+          }, icon('shuffle', 15), '换一批'),
+          h('button', { className: 'dsh-pm-feed-btn brand', onClick: () => setTasteOpen(true) },
+            icon('chartbar', 15), '口味画像'))),
+      h('div', { className: 'dsh-pm-feed-head' },
+        h('div', { style: { alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+          h('span', { className: 'dsh-pm-feed-hint' }, icon('chev', 13), '左右滑动切换'),
+          h('span', { className: 'sub' }, '支持横向拖拽、滚轮、左右方向键或下方按钮无限切换')),
+        h('span', { className: 'count' }, `已加载 ${feedPlugins.length} 条`)),
+      h('div', { className: 'dsh-pm-feed-frame' }, feedTrack))
     // 扁平栅格（分类视图 / 搜索结果）：服务端分页，当前页已全部渲染；还有更多时按钮续页。
     const discoverGrid = marketTotal === 0 ? h('div', { className: 'dsh-pm-empty' }, '暂无插件')
       : marketCards.length === 0 ? h('div', { className: 'dsh-pm-empty' }, '没有匹配的插件')
@@ -2690,7 +3354,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
             } catch { /* 忽略半行 */ }
           }
         }
-        if (done) setAiResult(done)
+        if (done) { setAiResult(done); requestDownloadStats(done.items) }
         else setAiResult({ ok: false, error: '流提前结束，没有收到结果', items: [] })
       })
         .catch(error => setAiResult({ ok: false, error: String(error.message || error), items: [] }))
@@ -2698,7 +3362,14 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     }
     const aiRow = (item, index) => {
       const isInstalled = isInstalledPlugin(item)
+      const detailItem = { ...item, descriptionZh: item.description, descriptionEn: item.description }
       return h('div', { className: 'dsh-pm-ai-row', key: item.id },
+        h('button', {
+          className: 'dsh-pm-open',
+          tabIndex: 0,
+          'aria-label': `查看 ${item.repo || item.name} 详情`,
+          onClick: event => { event?.stopPropagation?.(); setDetail(detailItem, event) },
+        }),
         h('span', { className: 'rk', 'aria-hidden': true }, String(index + 1)),
         h('div', { className: 'dsh-pm-icon-tile dsh-pm-icon-sm' }, icon(pluginIcon(item), 18)),
         h('div', { className: 'who' },
@@ -2753,7 +3424,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
                 h('span', { className: 'ic' }, icon(aiResult.fallback ? 'refresh' : 'check', 13)),
                 h('span', null, aiResult.fallback
                   ? `${aiResult.note || '按关键词匹配给出结果'}（共 ${aiItemsVisible.length} 个）`
-                  : `模型从 ${aiResult.candidates} 个候选中挑出 ${aiItemsVisible.length} 个最相关的`))
+                  : `模型从 ${aiResult.candidates} 个候选中挑出 ${aiResult.picked ?? aiItemsVisible.length} 个${aiResult.supplemented ? `，另补 ${aiResult.supplemented} 个相近推荐` : ''}`))
             : null,
           aiItemsVisible.length > 0
             ? h('div', { className: 'dsh-pm-ai-list' }, aiItemsVisible.map(aiRow))
@@ -2804,7 +3475,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     const categorySeg = (name, label, count, active) => h('button', {
       key: 'seg-' + name,
       className: `dsh-pm-seg${active ? ' on' : ''}`,
-      onClick: () => setCategory(active ? 'all' : name),
+      onClick: () => openMarketDrilldown(setCategory)(active ? 'all' : name),
       // 选中的分类若在折叠区里，先展开折叠区让选中态可见。
       onMouseDown: () => { if (!active && tailCategories.includes(name)) setCatExpanded(true) },
       title: active ? '再点一次回到全部' : `只看「${label}」`,
@@ -2834,7 +3505,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
               .map(([value, label]) => h('button', {
                 key: 'src-' + value,
                 className: `dsh-pm-segf${source === value ? ' on' : ''}`,
-                onClick: () => setSource(value),
+                onClick: () => openMarketDrilldown(setSource)(value),
                 title: '按来源过滤：' + label,
                 'aria-label': '来源：' + label,
               }, label))),
@@ -2883,27 +3554,28 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
           h('div', { className: 'dsh-pm-sechead2' },
             h('h3', null, label),
             h('span', { className: 'n' }, `${section.count} 个插件`),
-            h('button', { type: 'button', className: 'viewall', onClick: () => setCategory(id) },
+            h('button', { type: 'button', className: 'viewall', onClick: () => openMarketDrilldown(setCategory)(id) },
               `查看全部 ${section.count} 个`, icon('chev', 12))),
           h('div', { className: 'dsh-pm-grid' }, section.plugins.map(cardNode)),
           h('div', { className: 'dsh-pm-morelink' },
-            h('button', { onClick: () => setCategory(id) },
+            h('button', { onClick: () => openMarketDrilldown(setCategory)(id) },
               `查看全部 ${section.count} 个${label}插件`, icon('chev', 12))))
       }))
 
     // 分类视图：面包屑返回 + 该分类全量列表（服务端分页）+ 分类条保留。
     const categoryView = h(React.Fragment, null,
-      h('div', { className: 'dsh-pm-crumbs' },
-        h('button', { className: 'dsh-pm-crumbs-back', onClick: () => setCategory('all') }, icon('back', 12), '返回发现'),
-        h('span', { className: 'sep' }, '/'),
-        h('span', null, groupLabel(category))),
-      h('div', { className: 'dsh-pm-mainhead' },
-        h('h2', null, groupLabel(category)),
-        h('span', { className: 'date' }, `${marketTotal} 个插件`),
-        h('span', { style: { flex: 1 } }),
-        refreshing ? h('span', { className: 'dsh-pm-footnote' }, '刷新中…') : null,
-        h('button', { className: 'dsh-pm-tool', disabled: refreshing, onClick: refreshMarket, title: '重新拉取全部插件源的索引', 'aria-label': '刷新市场' }, icon('refresh', 13))),
-      categoryBar,
+      h('div', { className: 'dsh-pm-sticky-tools' },
+        h('div', { className: 'dsh-pm-crumbs' },
+          h('button', { className: 'dsh-pm-crumbs-back', onClick: () => openMarketDrilldown(setCategory)('all') }, icon('back', 12), '返回发现'),
+          h('span', { className: 'sep' }, '/'),
+          h('span', null, groupLabel(category))),
+        h('div', { className: 'dsh-pm-mainhead' },
+          h('h2', null, groupLabel(category)),
+          h('span', { className: 'date' }, `${marketTotal} 个插件`),
+          h('span', { style: { flex: 1 } }),
+          refreshing ? h('span', { className: 'dsh-pm-footnote' }, '刷新中…') : null,
+          h('button', { className: 'dsh-pm-tool', disabled: refreshing, onClick: refreshMarket, title: '重新拉取全部插件源的索引', 'aria-label': '刷新市场' }, icon('refresh', 13))),
+        categoryBar),
       discoverGrid,
       manualRow)
 
@@ -2914,30 +3586,33 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
     const sourceTitle = source === 'community' ? '社区插件'
       : sourceMeta ? shortSourceLabel(sourceMeta.url) : '筛选结果'
     const sourceView = h(React.Fragment, null,
-      h('div', { className: 'dsh-pm-crumbs' },
-        h('button', { className: 'dsh-pm-crumbs-back', onClick: () => setSource('all') }, icon('back', 12), '返回发现'),
-        h('span', { className: 'sep' }, '/'),
-        h('span', null, sourceTitle)),
-      h('div', { className: 'dsh-pm-mainhead' },
-        h('h2', null, sourceTitle),
-        h('span', { className: 'date' }, `${marketTotal} 个插件`),
-        h('span', { style: { flex: 1 } }),
-        refreshing ? h('span', { className: 'dsh-pm-footnote' }, '刷新中…') : null,
-        h('button', { className: 'dsh-pm-tool', disabled: refreshing, onClick: refreshMarket, title: '重新拉取全部插件源的索引', 'aria-label': '刷新市场' }, icon('refresh', 13))),
-      categoryBar,
+      h('div', { className: 'dsh-pm-sticky-tools' },
+        h('div', { className: 'dsh-pm-crumbs' },
+          h('button', { className: 'dsh-pm-crumbs-back', onClick: () => openMarketDrilldown(setSource)('all') }, icon('back', 12), '返回发现'),
+          h('span', { className: 'sep' }, '/'),
+          h('span', null, sourceTitle)),
+        h('div', { className: 'dsh-pm-mainhead' },
+          h('h2', null, sourceTitle),
+          h('span', { className: 'date' }, `${marketTotal} 个插件`),
+          h('span', { style: { flex: 1 } }),
+          refreshing ? h('span', { className: 'dsh-pm-footnote' }, '刷新中…') : null,
+          h('button', { className: 'dsh-pm-tool', disabled: refreshing, onClick: refreshMarket, title: '重新拉取全部插件源的索引', 'aria-label': '刷新市场' }, icon('refresh', 13))),
+        categoryBar),
       discoverGrid,
       manualRow)
 
     // 发现页首屏：推荐位 + 双榜 + 分类条 + 分区（搜索时退化成扁平结果）。
     const discoverAllView = h(React.Fragment, null,
       h('div', { className: 'dsh-pm-mainhead' },
-        h('h2', null, '今日推荐'), h('span', { className: 'date' }, '每天更新推荐位'),
+        h('h2', null, '发现插件'), h('span', { className: 'date' }, '每天轮换推荐位和榜单'),
         h('span', { style: { flex: 1 } }),
         refreshing ? h('span', { className: 'dsh-pm-footnote' }, '刷新中…') : null,
         h('button', { className: 'dsh-pm-tool', disabled: refreshing, onClick: refreshMarket, title: '重新拉取全部插件源的索引', 'aria-label': '刷新市场' }, icon('refresh', 13))),
       aiSearchBar,
       aiPanel,
-      heroCard,
+      // AI 检索结果展示时隐藏推荐流：两块搜索结果上下堆叠会让「为你推荐」看起来
+      // 像是 AI 结果的延伸，用户难以分辨哪份是检索答案。
+      aiLoading || aiResult ? null : heroCard,
       h('div', { className: 'dsh-pm-cols2' },
         rankCard('下载最多', 'npm 上周', marketTopDownloads, 'dl'),
         rankCard('星标最多', 'GitHub 上', marketTopStars, 'st')),
@@ -3198,10 +3873,10 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
           h('strong', { id: 'dsh-pm-panel-title' }, '插件中心'),
           h('div', { className: 'dsh-pm-header-spacer' }),
           h('button', {
-            className: 'dsh-pm-tool', onClick: toggleFullscreen,
+            className: 'dsh-pm-tool dsh-pm-header-action', onClick: toggleFullscreen,
             'aria-label': fullscreen ? '退出全屏' : '全屏显示',
             title: fullscreen ? '退出全屏' : '全屏显示（铺满窗口）',
-          }, icon(fullscreen ? 'collapse' : 'expand', 14)),
+          }, icon(fullscreen ? 'collapse' : 'expand', 16)),
           // 国内加速开关（magpie pm-mirror 式）：插件不存在时整枚隐藏。
           mirror && mirror.pluginPresent
             ? h('button', {
@@ -3212,7 +3887,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
                 'aria-label': '国内加速',
               }, '国内加速', h('span', { className: 'track', 'aria-hidden': true }))
             : null,
-          h('button', { className: 'dsh-pm-tool dsh-pm-close', onClick: () => { if (closable) onClose() }, 'aria-label': '关闭' }, '×')),
+          h('button', { className: 'dsh-pm-tool dsh-pm-header-action dsh-pm-close', onClick: () => { if (closable) onClose() }, 'aria-label': '关闭' }, icon('x', 16))),
         error && tab !== 'installed' && tab !== 'discover' ? h('div', { className: 'dsh-pm-error', style: { margin: '10px 18px 0' } }, error) : null,
         h('div', { className: 'dsh-pm-frame' },
           h('nav', { className: 'dsh-pm-rail', 'aria-label': '插件中心导航' },
@@ -3231,12 +3906,12 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
                 'aria-current': tab === item.id ? 'page' : undefined,
                 'aria-label': updates > 0 ? label : undefined,
                 title: updates > 0 ? label : undefined,
-              }, icon(item.iconName, 15), item.label,
+              }, icon(item.iconName, 16), item.label,
                 updates > 0
                   ? h('span', { className: 'dsh-pm-rail-badge', 'aria-hidden': 'true' }, `${updates} 可更新`)
                   : item.count ? h('span', { className: 'n' }, String(item.count)) : null)
             })),
-          h('div', { className: 'dsh-pm-main' },
+          h('div', { className: 'dsh-pm-main', ref: marketScrollRef },
             error && (tab === 'installed' || tab === 'discover') ? h('div', { className: 'dsh-pm-error' }, error) : null,
             restartPrompt && h('div', { className: 'dsh-pm-confirm' },
               h('div', { className: 'dsh-pm-confirm-title' }, restartPrompt.title),
@@ -3274,6 +3949,7 @@ div:has(> [data-slot='sidebar.footer.action']){flex-wrap:wrap}
                 }, '更新本地目录'))),
             viewBody)),
         drawer,
+        tasteDrawer,
         notesModal))
   }
 

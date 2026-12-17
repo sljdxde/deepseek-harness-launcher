@@ -338,6 +338,9 @@ func (c *controller) Start() {
 	}
 
 	env := nodeenv.NodeEnvironment(nodeDir(), nil)
+	// 插件管理器用 127.0.0.1:$DSH_PORT 读国内加速状态 / 转发开关。
+	// 端口由启动器在 3080-3099 里挑，不一定是 3080，必须显式注入。
+	env["DSH_PORT"] = fmt.Sprintf("%d", port)
 	// the settings plugin inside dsh talks to the launcher over this URL
 	control.mu.Lock()
 	if control.port != 0 {

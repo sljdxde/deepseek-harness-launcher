@@ -18,6 +18,18 @@ assert.ok(/\.dsh-pm-install \.dual::after\{animation:dsh-pm-spin/.test(source),
 assert.ok(!/\.dsh-pm-install \.spin/.test(source), '安装按钮不应残留 .spin 选择器');
 assert.ok(/\.dsh-pm-ai-go \.dual::before\{opacity/.test(source), 'AI 搜索按钮的双环 CSS 指向 .dual');
 assert.ok(!/\.dsh-pm-ai-go \.spin/.test(source), 'AI 搜索按钮不应残留 .spin 选择器');
+assert.match(source, /\.dsh-pm-header-action\{[^}]*height:32px[^}]*width:32px/, '顶部工具按钮共用同一命中区');
+assert.match(source, /className: 'dsh-pm-tool dsh-pm-header-action', onClick: toggleFullscreen/, '全屏按钮使用顶部统一命中区');
+assert.match(source, /className: 'dsh-pm-tool dsh-pm-header-action dsh-pm-close'.*icon\('x', 16\)/, '关闭按钮和全屏按钮使用同一图标几何');
+assert.match(source, /\.dsh-pm-card-sum\{[^}]*-webkit-line-clamp:2[^}]*height:calc\(2 \* 1\.55em\)/, '卡片摘要严格限制为两行，省略号由 line-clamp 生成');
+assert.ok(!/\.dsh-pm-card-sum\{[^}]*min-height:4em/.test(source), '卡片摘要不得用超高最小高度露出第三行');
+for (const tone of ['ui', 'session', 'tools', 'auto', 'data', 'other']) {
+  assert.ok(source.includes(`.dsh-pm-card.t-${tone}{--card-tone:`), `卡片必须定义 ${tone} 语义色`);
+}
+assert.ok(source.includes("const categoryTone = category => `t-${CATEGORY_TONES[category] || 'other'}`"), '卡片配色必须按语义组收敛');
+assert.match(source, /\.dsh-pm-sticky-tools\{[^}]*position:sticky[^}]*top:0/, '分类/来源视图工具区固定在滚动容器顶部');
+assert.match(source, /category !== 'all' \|\| source !== 'all'\)\s*\{\s*scrollNode\.scrollTop = 0/, '进入分类或来源视图时列表回到顶部');
+assert.match(source, /restoreDiscoverScrollRef\.current\)\s*\{\s*scrollNode\.scrollTop = discoverScrollRef\.current/, '返回发现页时恢复之前滚动位置');
 
 // ---------- 极简 React ----------
 function flatten(children) {
@@ -488,6 +500,13 @@ await openInstalledPanel(runtime);
 await openInstalledPanel(runtime);
   await settle(runtime);
   const text = textOf(runtime.tree);
+  const headerActions = findAll(runtime.tree, node => node.type === 'button'
+    && /dsh-pm-header-action/.test(String(node.props.className || '')));
+  assert.deepEqual(
+    headerActions.map(node => node.props['aria-label']),
+    ['全屏显示', '关闭'],
+    '顶部只有全屏/关闭两个工具按钮，且共用命中区样式',
+  );
   assert.ok(text.includes('dsh-notify'), '降级时仍显示已安装列表');
   assert.ok(text.includes('v0.5.1'), '降级时仍显示已安装版本（退回 installed.version）');
   assert.ok(!text.includes('检查更新'), '降级时不显示更新工具栏');
@@ -968,6 +987,12 @@ await openInstalledPanel(runtime);
   assert.ok(textOf(moreBtn()).includes('12'), '折叠按钮显示分类总数');
   assert.equal(segByLabel('Git'), undefined, '折叠里的分类默认不可见');
   assert.ok(cards().length > 0, '首屏有分区卡片');
+  const marketScroll = byClass(runtime.tree, 'dsh-pm-main')[0];
+  let scrollTop = 123;
+  applyRef(marketScroll, {
+    get scrollTop() { return scrollTop },
+    set scrollTop(value) { scrollTop = value },
+  });
 
   // 2. 展开：其余分类在下方换行出现。
   moreBtn().props.onClick();
@@ -977,9 +1002,15 @@ await openInstalledPanel(runtime);
   // 3. 选一个折叠里的分类 → 进分类视图（且折叠区自动展开让选中态可见）。
   segByLabel('Git').props.onClick();
   await settleQuery(runtime);
+  assert.equal(scrollTop, 0, '进入分类视图后列表回到顶部');
   assert.equal(cards().length, categoryCounts.git, '折叠分类进分类视图');
   assert.ok(segByLabel('Git'), '折叠区保持展开，选中态可见');
   assert.equal(crumbs().length, 1, '出现面包屑');
+  const stickyTools = byClass(runtime.tree, 'dsh-pm-sticky-tools')[0];
+  assert.ok(stickyTools, '分类视图有固定工具区');
+  assert.ok(findAll(stickyTools, node => /dsh-pm-crumbs/.test(String(node.props.className || '')))[0], '返回入口固定在工具区');
+  assert.ok(findAll(stickyTools, node => node.type === 'input' && node.props['aria-label'] === '搜索插件和作者')[0], '筛选框固定在工具区');
+  assert.ok(findAll(stickyTools, node => String(node.props.className || '').includes('dsh-pm-catbar'))[0], '分类和筛选条固定在工具区');
   // ── 关键护栏：分类筛选必须用 category=（精确分类），不能塞进 group= ──
   // 用户报的现象：胶囊上写着「工作流 674」，点进去却是 0 个插件。
   // 根因就是客户端把原始分类塞进了 group=（服务端只认 6 个分组 id）。
@@ -995,6 +1026,7 @@ await openInstalledPanel(runtime);
   findAll(crumbs()[0], node => node.type === 'button')[0].props.onClick();
   await settleQuery(runtime);
   assert.equal(crumbs().length, 0, '返回后面包屑消失');
+  assert.equal(scrollTop, 123, '返回发现页后恢复之前浏览位置');
   // 5. 平铺分类直接点 → 分类视图；再点一次回全部。
   segByLabel('工具').props.onClick();
   await settleQuery(runtime);
@@ -1011,9 +1043,9 @@ await openInstalledPanel(runtime);
   assert.ok(communityCall.includes('source=community'), '来源筛选走 source= 参数：' + communityCall);
   const communityTotal = Object.values(categoryCounts).reduce((sum, n) => sum + n, 0);
   assert.equal(cards().length, communityTotal, '社区来源下列出全部社区插件');
-  const heroNodes = () => findAll(runtime.tree, node => node.type === 'div' && /(^| )dsh-pm-hero( |$)/.test(String(node.props.className || '')));
+  const heroNodes = () => findAll(runtime.tree, node => typeof node.type === 'string' && /(^| )dsh-pm-feed( |$)/.test(String(node.props.className || '')));
   const rankNodes = () => findAll(runtime.tree, node => node.type === 'div' && /(^| )dsh-pm-rank( |$)/.test(String(node.props.className || '')));
-  assert.equal(heroNodes().length, 0, '来源视图不再显示推荐位');
+  assert.equal(heroNodes().length, 0, '来源视图不再显示推荐流');
   assert.equal(rankNodes().length, 0, '来源视图不再显示双榜');
   assert.equal(crumbs().length, 1, '来源视图有面包屑');
   assert.ok(textOf(crumbs()[0]).includes('社区插件'), '面包屑写「社区插件」');
@@ -1022,7 +1054,7 @@ await openInstalledPanel(runtime);
   await settleQuery(runtime);
   assert.equal(crumbs().length, 0, '返回后面包屑消失');
   assert.ok((marketCalls[marketCalls.length - 1] || '').includes('source=all'), '返回后来源回到全部');
-  assert.ok(heroNodes().length > 0, '返回首屏后推荐位回来');
+  assert.ok(heroNodes().length > 0, '返回首屏后推荐流回来');
   console.log('场景10（分类条：折叠/展开/分类视图/返回）通过');
 }
 
@@ -1179,12 +1211,16 @@ await openInstalledPanel(runtime);
  *  方案 B 的新默认视图：打开面板即落发现页；推荐位取第一个未安装插件，
  *  两榜按下载/星标取前几名；手动安装行走现有 /install 接口。 */
 {
+  const calls = [];
   const marketPlugins = [
     { id: 'hot', name: 'hot-plugin', repo: 'o/hot', author: 'o', category: 'tool', descriptionEn: 'hot', downloads: 900, stars: 10, addedDate: null },
-    { id: 'star', name: 'star-plugin', repo: 'o/star', author: 'o', category: 'data', descriptionEn: 'star', downloads: 100, stars: 500, addedDate: null },
-    { id: 'installed-one', name: 'dsh-notify', repo: 'o/dsh-notify', url: 'https://github.com/o/dsh-notify', author: 'o', category: 'notify', descriptionEn: 'installed', downloads: 50, stars: 5, addedDate: null },
+    { id: 'star', name: 'star-plugin', repo: 'o/star', author: 'o', category: 'data', descriptionZh: '这是一段特别长的插件描述，用来确认卡片只保留两行省略摘要，点击详情后仍然能读到末尾的完整信息。', downloads: 100, stars: 500, addedDate: null },
+    { id: 'installed-one', name: 'dsh-notify', repo: 'o/dsh-notify', url: 'https://github.com/o/dsh-notify', author: 'quiet-tools', category: 'tool', descriptionEn: 'installed', downloads: 50, stars: 5, addedDate: null },
+    { id: 'extra-one', name: 'extra-plugin', repo: 'o/extra', author: 'quiet-tools', category: 'tool', descriptionEn: 'extra', downloads: 45, stars: 6, addedDate: null },
+    { id: 'other-one', name: 'other-plugin', repo: 'o/other', author: 'quiet-tools', category: 'other', descriptionEn: 'other', downloads: 40, stars: 4, addedDate: null },
   ];
   const fetchImpl = (url, options = {}) => {
+    calls.push({ url, options });
     const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
     if (url.startsWith('/dsh-plugin-manager/installed')) return respond({ items: [{ name: 'dsh-notify', version: '1.0.0', description: '通知插件' }] });
     if (url.startsWith('/dsh-plugin-manager/updates')) return respond({ checkedAt: null, refreshing: false, lastBatch: null, progress: null, summary: null, inventory: [] });
@@ -1199,13 +1235,131 @@ await openInstalledPanel(runtime);
   runtime.render(runtime.makeReact().createElement(trigger, { wide: true }));
   await settle(runtime);
   await openPanelOn(runtime, null); // 默认即发现页
+  await settleQuery(runtime); // 推荐流有 250ms 防抖，等首批真的回来
 
   const text = textOf(runtime.tree);
-  // 推荐位：第一个未安装插件（hot），带「今日推荐」标签与安装/详情按钮。
-  assert.ok(text.includes('今日推荐'), '推荐位有「今日推荐」标签');
-  assert.ok(text.includes('o/hot'), '推荐位展示第一个未安装插件');
+  // 推荐流：顺序由服务端 sort=preference 决定（mock 原样返回），客户端只渲染。
+  assert.ok(text.includes('为你推荐'), '推荐流有「为你推荐」标题');
+  assert.ok(text.includes('o/hot'), '推荐流展示市场返回的第一条插件');
+  // —— 推荐流交互：渲染 / 键盘滚轮拖拽 / 喜欢 / 不感兴趣 / 画像抽屉 ——
+  const feedSlides = () => findAll(runtime.tree, node => node.type === 'section'
+    && /(^| )dsh-pm-feed-slide( |$)/.test(String(node.props.className || '')));
+  assert.equal(feedSlides().length, 4, '推荐流首批渲染市场返回的全部插件');
+  const feedTrackNode = findAll(runtime.tree, node => node.type === 'div'
+    && /(^| )dsh-pm-feed-track( |$)/.test(String(node.props.className || '')))[0];
+  assert.ok(feedTrackNode, '推荐流轨道渲染');
+  assert.ok(!textOf(feedTrackNode).includes('o/dsh-notify'), '已安装插件不出现在推荐流');
+  feedTrackNode.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
+  feedTrackNode.props.onWheel({ deltaX: 40 });
+  await settle(runtime, 6);
+  feedTrackNode.props.onPointerDown({ clientX: 100, target: {} });
+  dispatchWindowEvent({ type: 'pointermove', clientX: 60 });
+  dispatchWindowEvent({ type: 'pointerup', clientX: 60 });
+  await settle(runtime, 6);
+  assert.ok(!/ dragging/.test(String(feedTrackNode.props.className || '')), '拖拽结束后退出 dragging 态');
+  feedTrackNode.props.onPointerDown({ clientX: 100, target: { closest: () => true } });
+  dispatchWindowEvent({ type: 'pointerup', clientX: 100 });
+  await settle(runtime, 6);
+  const likeBtn = () => findAll(feedSlides()[0], node => node.type === 'button' && textOf(node) === '喜欢')[0];
+  assert.ok(likeBtn(), '推荐卡有「喜欢」按钮');
+  likeBtn().props.onClick();
+  await settle(runtime, 10);
+  assert.equal(findAll(feedSlides()[0], node => node.type === 'button' && textOf(node) === '已喜欢').length, 1, '喜欢后按钮变「已喜欢」');
+  // other：group/作者都无权重 → 「近期热门」分支（在移除它之前断言）。
+  const otherReason = (textOf(feedSlides()[3]).match(/因为你喜欢|你喜欢这个分类|你喜欢这位作者|近期热门/) || ['?'])[0];
+  assert.equal(otherReason, '近期热门', '无权重插件显示「近期热门」');
+  // 注入 fake track（ref 在 fake runtime 里不会自动挂）：切卡/滚动/越界钳制都可调用。
+  const feedTrackNode2 = findAll(runtime.tree, node => node.type === 'div'
+    && /(^| )dsh-pm-feed-track( |$)/.test(String(node.props.className || '')))[0];
+  // clientWidth 故意巨大：nearest 恒为 0，绕开「近末尾自动续载」让长度全程确定；
+  // scrollTo/scrollLeft 仍按 index × clientWidth 走，索引同步逻辑照常被覆盖。
+  const fakeTrack = { clientWidth: 96000, scrollLeft: 0, scrollTo({ left }) { this.scrollLeft = left } };
+  applyRef(feedTrackNode2, fakeTrack);
+  const slideBtn = label => findAll(feedSlides()[0], node => node.type === 'button' && textOf(node) === label)[0];
+  // 轮播位置用 track.scrollLeft 断言（原型没有「第 x / y 条」状态行）。
+  slideBtn('下一条').props.onClick(); // index 0 → 1（slideFeedTo 主体 + scrollTo）
+  await settle(runtime, 6);
+  assert.equal(fakeTrack.scrollLeft, 96000, '下一条切到第二条');
+  slideBtn('下一条').props.onClick(); // index 1 → 2
+  await settle(runtime, 6);
+  assert.equal(fakeTrack.scrollLeft, 192000, '下一条切到第三条');
+  slideBtn('下一条').props.onClick(); // index 2 → 3（末条 other）
+  await settle(runtime, 6);
+  assert.equal(fakeTrack.scrollLeft, 288000, '下一条切到末条');
+  const lastSlide = feedSlides()[feedSlides().length - 1];
+  const dislikeLast = findAll(lastSlide, node => node.type === 'button' && textOf(node) === '不感兴趣')[0];
+  dislikeLast.props.onClick(); // 移除末条 other → index 越界 → 钳制分支
+  await settle(runtime, 10);
+  assert.equal(feedSlides().length, 3, '末条移除后剩 3 条');
+  assert.equal(fakeTrack.scrollLeft, 192000, '移除后索引钳制到末条');
+  const likeStarBtn = findAll(feedSlides()[1], node => node.type === 'button' && textOf(node) === '喜欢')[0];
+  likeStarBtn.props.onClick(); // star：author o +0.5、data +1（不感兴趣尚未涉及）
+  await settle(runtime, 10);
+  const saveCalls = calls.filter(call => call.url === '/dsh-plugin-manager/preferences/save');
+  assert.ok(saveCalls.length >= 1, '喜欢要 POST 画像增量');
+  const likeBody = JSON.parse(saveCalls[0].options.body);
+  assert.equal(likeBody.likedIds.hot, 1, '喜欢的增量写到插件 id');
+  assert.equal(likeBody.likedCategories.tools, 1, '喜欢的增量写到六组分类（tool→tools）');
+  assert.equal(likeBody.likedAuthors.o, 0.5, '作者权重按 0.5 步进');
+  assert.equal(findAll(feedSlides()[0], node => node.type === 'button' && textOf(node) === '已喜欢').length, 1, '喜欢后按钮变「已喜欢」');
+  // 三个理由分支：likedIds（hot）/ 分类（notify，tools 权重为正）/ 作者（star，o 权重为正）。
+  assert.ok(textOf(feedSlides()[0]).includes('因为你喜欢'), 'likedIds 命中显示「因为你喜欢」');
+  assert.ok(textOf(feedSlides()[1]).includes('因为你喜欢'), 'star 已喜欢走 likedIds 分支');
+  assert.ok(textOf(feedSlides()[2]).includes('你喜欢这个分类'), '分类正向权重改变推荐理由');
+  fakeTrack.scrollLeft = 0;
+  feedTrackNode2.props.onScroll(); // nearest 0 ≠ 当前 2 → 索引回到首条
+  await settle(runtime, 6);
+  slideBtn('上一条').props.onClick(); // 0 → 折到末条，验证 scroll 后的索引已归零
+  await settle(runtime, 6);
+  assert.equal(fakeTrack.scrollLeft, 192000, 'scroll 反向也同步');
+  fakeTrack.scrollLeft = 192000;
+  feedTrackNode2.props.onScroll(); // nearest 2 ≥ len-2 → 触发近末尾自动续载分支
+  await settle(runtime, 10);
+  slideBtn('下一条').props.onClick(); // index 2 → 3（末条）
+  await settle(runtime, 6);
+  assert.equal(fakeTrack.scrollLeft, 288000, '续载后再切到末条');
+  slideBtn('下一条').props.onClick(); // index 3 → 4 ≥ length → 折回首条（wrap 分支）
+  await settle(runtime, 10);
+  assert.equal(fakeTrack.scrollLeft, 0, '末条下一条折回首条');
+  const toneCards = findAll(runtime.tree, node => node.type === 'div'
+    && /(^| )dsh-pm-card( |$)/.test(String(node.props.className || '')));
+  assert.deepEqual(
+    toneCards.map(node => node.props.className).sort(),
+    ['dsh-pm-card t-data', 'dsh-pm-card t-tools', 'dsh-pm-card t-tools', 'dsh-pm-card t-tools', 'dsh-pm-card t-other'].sort(),
+    '市场卡片按分类语义组着色',
+  );
+  const starSummary = findAll(runtime.tree, node => node.type === 'p'
+    && String(node.props.className || '').includes('dsh-pm-card-sum')
+    && textOf(node).includes('特别长的插件描述'))[0];
+  assert.ok(starSummary, '市场卡片渲染长描述');
+  assert.equal(starSummary.props.title, textOf(starSummary), '摘要的悬停标题保留完整描述');
+  const starOpen = findAll(runtime.tree, node => node.type === 'button'
+    && node.props.tabIndex === 0
+    && node.props['aria-label'] === '查看 o/star 详情')[0];
+  assert.ok(starOpen, '长描述卡片保留键盘可用的详情入口');
+  starOpen.props.onClick({});
+  await settle(runtime, 10);
+  const starDrawer = findAll(runtime.tree, node => node.type === 'div'
+    && String(node.props.className || '').includes('dsh-pm-drawer'))[0];
+  assert.ok(textOf(starDrawer).includes('点击详情后仍然能读到末尾的完整信息'), '详情抽屉不截断长描述');
+  dispatchWindowEvent({ type: 'keydown', key: 'Escape' });
+  await settle(runtime, 6);
   const heroButtons = findAll(runtime.tree, node => node.type === 'button' && textOf(node) === '安装');
   assert.ok(heroButtons.length >= 1, '推荐位有安装按钮（详情改为整块点击弹出）');
+  const keyboardOpen = findAll(runtime.tree, node => node.type === 'button'
+    && node.props.tabIndex === 0
+    && node.props['aria-label'] === '查看 o/dsh-notify 详情')[0];
+  assert.ok(keyboardOpen, '整块可点区域保留透明实体按钮，键盘可以打开详情');
+  keyboardOpen.props.onClick({});
+  await settle(runtime, 10);
+  const keyboardDrawer = findAll(runtime.tree, node => node.type === 'div'
+    && String(node.props.className || '').includes('dsh-pm-drawer'))[0];
+  assert.ok(keyboardDrawer, '透明详情按钮打开对应插件详情');
+  assert.ok(textOf(keyboardDrawer).includes('installed'), '详情抽屉展示对应插件的市场描述');
+  dispatchWindowEvent({ type: 'keydown', key: 'Escape' });
+  await settle(runtime, 6);
+  assert.equal(findAll(runtime.tree, node => node.type === 'div'
+    && String(node.props.className || '').includes('dsh-pm-drawer')).length, 0, '键盘打开后仍能用 ESC 关闭');
   // 双榜：下载最多（hot 第一）与星标最多（star 第一）。
   const rankCards = findAll(runtime.tree, node => node.type === 'div' && /(^| )dsh-pm-rank( |$)/.test(String(node.props.className || '')));
   assert.equal(rankCards.length, 2, '右列有两张榜单');
@@ -1238,7 +1392,184 @@ await openInstalledPanel(runtime);
   const form = findAll(runtime.tree, node => node.type === 'form')[0];
   form.props.onSubmit({ preventDefault() {} });
   await settle(runtime, 10);
+  // 口味画像抽屉：入口 → 六组倾向 + 统计 → 一键清空（POST reset）→ 关闭。
+  const tasteBtn = findAll(runtime.tree, node => node.type === 'button' && textOf(node) === '口味画像')[0];
+  assert.ok(tasteBtn, '工具栏有「口味画像」入口');
+  tasteBtn.props.onClick();
+  await settle(runtime, 10);
+  const tasteDrawer = findAll(runtime.tree, node => node.type === 'div'
+    && /(^| )dsh-pm-taste( |$)/.test(String(node.props.className || '')))[0];
+  assert.ok(tasteDrawer, '口味画像抽屉能打开');
+  assert.ok(textOf(tasteDrawer).includes('只保存在本机不上传'), '抽屉写明只存本机');
+  assert.ok(textOf(tasteDrawer).includes('+0.5'), '作者倾向芯片显示正权重');
+  assert.ok(textOf(tasteDrawer).includes('界面'), '抽屉有六组分类倾向');
+  const tasteReset = findAll(tasteDrawer, node => node.type === 'button' && textOf(node) === '清空口味画像')[0];
+  assert.ok(tasteReset, '抽屉里有清空入口');
+  tasteReset.props.onClick();
+  await settle(runtime, 10);
+  assert.ok(calls.some(call => call.url === '/dsh-plugin-manager/preferences/reset'), '清空要 POST reset');
+  const tasteClose = findAll(runtime.tree, node => node.type === 'button'
+    && node.props['aria-label'] === '关闭口味画像')[0];
+  tasteClose.props.onClick();
+  await settle(runtime, 6);
+  assert.equal(findAll(runtime.tree, node => node.type === 'div'
+    && /(^| )dsh-pm-taste( |$)/.test(String(node.props.className || ''))).length, 0, '抽屉可关闭');
   console.log('场景13（发现页：推荐位/双榜/分类/手动安装行）通过');
+}
+
+/** 场景 13b：推荐流的加载/失败/重试/空态。
+ *  第一批挂起 → 骨架；重置触发第二次 → 失败 + 重试按钮；重试 → 空态文案。 */
+{
+  let feedQueryCount = 0;
+  const fetchImpl = url => {
+    const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    if (url.includes('sort=preference') || url.includes('sort=reverse')) {
+      feedQueryCount += 1;
+      if (feedQueryCount === 1) return new Promise(() => {});
+      if (feedQueryCount === 2) return Promise.reject(new Error('network down'));
+      return respond({ plugins: [] });
+    }
+    if (url.startsWith('/dsh-plugin-manager/installed')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/updates')) return respond({ checkedAt: null, refreshing: false, lastBatch: null, progress: null, summary: null, inventory: [] });
+    if (url.startsWith('/dsh-plugin-manager/disabled')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/marketplace')) return respond({ plugins: [], total: 0, allTotal: 0, counts: [], categories: [] });
+    return respond({});
+  };
+  const { runtime, trigger } = boot({ fetchImpl });
+  runtime.render(runtime.makeReact().createElement(trigger, { wide: true }));
+  await openPanelOn(runtime, null);
+  await settleQuery(runtime);
+  assert.ok(findAll(runtime.tree, node => node.type === 'div'
+    && String(node.props.className || '').includes('dsh-pm-feed-skeleton')).length >= 1, '加载中显示骨架');
+  const resetFeedBtn = findAll(runtime.tree, node => node.type === 'button' && textOf(node) === '换一批')[0];
+  resetFeedBtn.props.onClick();
+  await settleQuery(runtime);
+  assert.ok(textOf(runtime.tree).includes('加载下一批失败'), '加载失败提示可读');
+  const retryBtn = findAll(runtime.tree, node => node.type === 'button' && textOf(node) === '重新加载')[0];
+  assert.ok(retryBtn, '失败后提供重试按钮');
+  retryBtn.props.onClick();
+  await settleQuery(runtime);
+  assert.ok(textOf(runtime.tree).includes('市场索引还在加载'), '空结果给可理解的空态');
+  console.log('场景13b（推荐流加载/失败/重试/空态）通过');
+}
+
+/** 场景 13c：列表页周下载补查 —— npm last-week 的数值要能刷新已渲染的推荐流。 */
+{
+  const marketPlugins = [
+    { id: 'w1', name: 'week-one', repo: 'o/week-one', url: 'https://github.com/o/week-one', author: 'o', category: 'ui', descriptionEn: 'week stats', descriptionZh: '周下载测试', downloads: 100, stars: 10, version: '1.0.0', addedDate: null },
+  ];
+  let statsCalls = 0;
+  const fetchImpl = url => {
+    const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    if (url.startsWith('/dsh-plugin-manager/marketplace/stats')) {
+      statsCalls += 1;
+      // 延迟到推荐流渲染之后再回，确保合并作用在已有列表上。
+      return new Promise(resolve => setTimeout(() => resolve({
+        ok: true, status: 200,
+        json: () => Promise.resolve({ stats: { 'https://github.com/o/week-one': { downloads: 8888 } } }),
+      }), 400));
+    }
+    if (url.startsWith('/dsh-plugin-manager/installed')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/updates')) return respond({ checkedAt: null, refreshing: false, inventory: [] });
+    if (url.startsWith('/dsh-plugin-manager/disabled')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/preferences')) return respond({ preferences: null });
+    if (url.startsWith('/dsh-plugin-manager/marketplace')) {
+      return respond({ plugins: marketPlugins, total: 1, allTotal: 1, counts: [], categories: [], sections: [] });
+    }
+    return respond({});
+  };
+  const { runtime, trigger } = boot({ fetchImpl });
+  runtime.render(runtime.makeReact().createElement(trigger, { wide: true }));
+  await settle(runtime);
+  await openPanelOn(runtime, null);
+  await settleQuery(runtime);
+  await new Promise(resolve => setTimeout(resolve, 500));
+  await settle(runtime, 10);
+  assert.ok(statsCalls >= 1, '列表页发起 npm 周下载补查');
+  assert.ok(textOf(runtime.tree).includes('8.9k'), '补查后列表里的周下载更新');
+  console.log('场景13c（周下载补查刷新列表）通过');
+}
+
+/** 场景 13d：安装列表晚于推荐流到达 —— 已安装项要从流里剔除。 */
+{
+  const marketPlugins = [
+    { id: 'owned', name: 'dsh-owned', repo: 'owned', author: 'o', category: 'ui', descriptionEn: 'owned', descriptionZh: '已安装测试', downloads: 100, stars: 10, version: '1.0.0', addedDate: null },
+  ];
+  const fetchImpl = url => {
+    const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    if (url.startsWith('/dsh-plugin-manager/installed')) {
+      // 600ms 后才回：推荐流（250ms 防抖）先渲染出来，再触发剔除。
+      return new Promise(resolve => setTimeout(() => resolve({
+        ok: true, status: 200, json: () => Promise.resolve({ items: [{ name: 'dsh-owned', version: '1.0.0' }] }),
+      }), 600));
+    }
+    if (url.startsWith('/dsh-plugin-manager/updates')) return respond({ checkedAt: null, refreshing: false, inventory: [] });
+    if (url.startsWith('/dsh-plugin-manager/disabled')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/preferences')) return respond({ preferences: null });
+    if (url.startsWith('/dsh-plugin-manager/marketplace/stats')) return respond({ stats: {} });
+    if (url.startsWith('/dsh-plugin-manager/marketplace')) {
+      return respond({ plugins: marketPlugins, total: 1, allTotal: 1, counts: [], categories: [], sections: [] });
+    }
+    return respond({});
+  };
+  const { runtime, trigger } = boot({ fetchImpl });
+  runtime.render(runtime.makeReact().createElement(trigger, { wide: true }));
+  await settle(runtime);
+  await openPanelOn(runtime, null);
+  await settleQuery(runtime);
+  const feedSlides = () => findAll(runtime.tree, node => node.type === 'section'
+    && /(^| )dsh-pm-feed-slide( |$)/.test(String(node.props.className || '')));
+  assert.equal(feedSlides().length, 1, '安装列表未到时先正常渲染');
+  await new Promise(resolve => setTimeout(resolve, 500));
+  await settle(runtime, 10);
+  assert.equal(feedSlides().length, 0, '安装列表到达后剔除已安装项');
+  console.log('场景13d（安装列表晚到也剔除）通过');
+}
+
+/** 场景 13e：换一批 = 逆着口味挑一批新插件，而不是同一批重排。 */
+{
+  const loved = { id: 'loved', name: 'loved-plugin', repo: 'o/loved', author: 'o', category: 'ui', descriptionEn: 'loved', downloads: 100, stars: 10, version: '1.0.0', addedDate: null };
+  const fresh = { id: 'fresh', name: 'fresh-plugin', repo: 'o/fresh', author: 'o', category: 'data', descriptionEn: 'fresh', downloads: 90, stars: 9, version: '1.0.0', addedDate: null };
+  const feedCalls = [];
+  const fetchImpl = url => {
+    const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    if (url.startsWith('/dsh-plugin-manager/preferences')) return respond({ preferences: { likedCategories: { ui: 3 }, dislikedCategories: {}, likedAuthors: {}, dislikedAuthors: {}, likedIds: {}, dislikedIds: {} } });
+    if (url.startsWith('/dsh-plugin-manager/marketplace/stats')) return respond({ stats: {} });
+    if (url.startsWith('/dsh-plugin-manager/marketplace/query')) {
+      feedCalls.push(url);
+      const reverse = url.includes('sort=reverse');
+      const offset = Number(new URL(url, 'http://127.0.0.1').searchParams.get('offset') || 0);
+      // 逆口味第一批给 2 条；再往后翻就是空页（模拟池子翻完，客户端应自动回到第一页）。
+      if (reverse && offset > 0) return respond({ plugins: [], total: 2, allTotal: 2, counts: [], categories: [], sections: [] });
+      return respond({ plugins: reverse ? [fresh, loved] : [loved, fresh], total: 2, allTotal: 2, counts: [], categories: [], sections: [] });
+    }
+    if (url.startsWith('/dsh-plugin-manager/installed')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/updates')) return respond({ checkedAt: null, refreshing: false, inventory: [] });
+    if (url.startsWith('/dsh-plugin-manager/disabled')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/marketplace')) return respond({ plugins: [], total: 0, allTotal: 0, counts: [], categories: [], sections: [] });
+    return respond({});
+  };
+  const { runtime, trigger } = boot({ fetchImpl });
+  runtime.render(runtime.makeReact().createElement(trigger, { wide: true }));
+  await settle(runtime);
+  await openPanelOn(runtime, null);
+  await settleQuery(runtime);
+  const firstTitle = () => textOf(findAll(runtime.tree, node => node.type === 'section'
+    && /(^| )dsh-pm-feed-slide( |$)/.test(String(node.props.className || '')))[0]);
+  assert.ok(firstTitle().includes('loved-plugin'), '初始按口味推荐');
+  const shuffle = findAll(runtime.tree, node => node.type === 'button' && textOf(node) === '换一批')[0];
+  shuffle.props.onClick();
+  await settleQuery(runtime);
+  assert.ok(feedCalls.some(url => url.includes('sort=reverse')), '换一批请求逆口味排序');
+  assert.ok(firstTitle().includes('fresh-plugin'), '换一批后展示逆口味批次');
+  assert.ok(textOf(runtime.tree).includes('逆着你的口味挑的'), '标题说明当前是逆口味探索');
+  assert.ok(textOf(runtime.tree).includes('逆口味批次'), '卡片标出逆口味批次，不再显示偏好匹配百分比');
+  // 逆口味批次翻完后再点一次：自动回到第一页，而不是给空白。
+  shuffle.props.onClick();
+  await settleQuery(runtime);
+  assert.ok(firstTitle().includes('fresh-plugin'), '逆口味翻完后自动从头再来');
+  assert.ok(feedCalls.filter(url => url.includes('sort=reverse')).length >= 3, '逆口味分页会继续请求');
+  console.log('场景13e（换一批逆口味）通过');
 }
 
 /** 场景 14：插件源页 + 国内加速开关。
@@ -1484,7 +1815,7 @@ await openInstalledPanel(runtime);
  *  模型不可用时降级为关键词结果并如实标注。 */
 {
   const marketPlugins = [
-    { id: 'm1', name: 'session-export', repo: 'o/session-export', author: 'o', category: 'session', descriptionEn: 'export sessions to markdown', descriptionZh: '把会话导出成 Markdown', downloads: 5200, stars: 210, version: '1.2.0', addedDate: null },
+    { id: 'm1', name: 'session-export', repo: 'o/session-export', url: 'https://github.com/o/session-export', author: 'o', category: 'session', descriptionEn: 'export sessions to markdown', descriptionZh: '把会话导出成 Markdown', downloads: 5200, stars: 210, version: '1.2.0', addedDate: null },
     { id: 'm2', name: 'session-replay', repo: 'o/session-replay', author: 'o', category: 'session', descriptionEn: 'replay a session', descriptionZh: '会话回放时间线', downloads: 3100, stars: 120, version: '0.5.0', addedDate: null },
     { id: 'm3', name: 'tokenledger', repo: 'o/tokenledger', author: 'o', category: 'data', descriptionEn: 'token usage', descriptionZh: 'token 用量统计', downloads: 9000, stars: 540, version: '1.1.0', addedDate: null },
   ];
@@ -1494,6 +1825,9 @@ await openInstalledPanel(runtime);
     if (url.startsWith('/dsh-plugin-manager/installed')) return respond({ items: [] });
     if (url.startsWith('/dsh-plugin-manager/updates')) return respond({ checkedAt: null, refreshing: false, inventory: [] });
     if (url.startsWith('/dsh-plugin-manager/disabled')) return respond({ items: [] });
+    if (url.startsWith('/dsh-plugin-manager/marketplace/stats')) {
+      return respond({ stats: { 'https://github.com/o/session-export': { downloads: 8888 } } });
+    }
     if (url.startsWith('/dsh-plugin-manager/marketplace')) {
       return respond({ ok: true, stale: false, total: marketPlugins.length, allTotal: marketPlugins.length, counts: [], categories: [], plugins: marketPlugins, sections: [], featured: marketPlugins.slice(0, 5), topDownloads: marketPlugins.slice(0, 5), topStars: marketPlugins.slice(0, 5) });
     }
@@ -1514,7 +1848,7 @@ await openInstalledPanel(runtime);
     }
     return respond({});
   };
-  const { runtime, trigger } = boot({ fetchImpl });
+  const { runtime, trigger, dispatchWindowEvent } = boot({ fetchImpl });
   runtime.render(runtime.makeReact().createElement(trigger, { wide: true }));
   await settle(runtime);
   await openPanelOn(runtime, null);
@@ -1534,8 +1868,29 @@ await openInstalledPanel(runtime);
   const text = textOf(runtime.tree);
   assert.ok(text.includes('o/session-export'), '结果给出插件名');
   assert.ok(text.includes('导出会话正是你描述的用途'), '结果给出挑选理由');
-  assert.ok(text.includes('↓ 5.2k/周') && text.includes('★ 210'), '结果给出下载量与星标');
+  assert.ok(text.includes('↓ 8.9k/周') && text.includes('★ 210'), '下载量按 npm 周口径刷新后展示');
   assert.ok(text.includes('从 2 个候选中挑出'), '标出候选规模（上下文受控）');
+  // AI 结果展示时推荐流隐藏（否则「为你推荐」看起来像 AI 结果的延伸）。
+  const feedNodes = () => findAll(runtime.tree, node => typeof node.type === 'string'
+    && /(^| )dsh-pm-feed( |$)/.test(String(node.props.className || '')));
+  assert.equal(feedNodes().length, 0, 'AI 结果展示时隐藏为你推荐');
+  // 结果行整行可点 → 打开插件详情（AI 条目没有 descriptionZh，用 description 兜底）。
+  const aiOpen = findAll(rows()[0], node => node.type === 'button'
+    && /(^| )dsh-pm-open( |$)/.test(String(node.props.className || '')))[0];
+  assert.ok(aiOpen, 'AI 结果行有整行详情入口');
+  aiOpen.props.onClick({});
+  await settle(runtime, 10);
+  const aiDrawer = findAll(runtime.tree, node => node.type === 'div'
+    && String(node.props.className || '').includes('dsh-pm-drawer'))[0];
+  assert.ok(aiDrawer && textOf(aiDrawer).includes('o/session-export'), 'AI 结果可打开对应插件详情');
+  dispatchWindowEvent({ type: 'keydown', key: 'Escape' });
+  await settle(runtime, 6);
+  // 关闭 AI 检索面板后推荐流恢复。
+  const closeAi = findAll(runtime.tree, node => node.type === 'button'
+    && node.props['aria-label'] === '关闭描述检索结果')[0];
+  closeAi.props.onClick();
+  await settle(runtime, 10);
+  assert.ok(feedNodes().length > 0, '关闭 AI 结果后为你推荐恢复');
 
   // 降级路径：模型不可用时如实标注。
   input.props.onChange({ target: { value: '降级测试' } });
@@ -1912,6 +2267,9 @@ await openInstalledPanel(runtime);
   const fetchImpl = (url, options = {}) => {
     const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
     if (url.startsWith('/dsh-plugin-manager/marketplace/stats')) {
+      // 列表页的「仅刷新下载量」请求与详情补查分开：本用例只挂起详情补查，
+      // 下载量刷新立即回空 stats，不参与「晚回来的旧请求」竞态。
+      if (url.includes('downloads=1')) return respond({ stats: {} });
       const requested = new URL(url, 'http://127.0.0.1').searchParams.get('urls');
       return new Promise((resolve, reject) => {
         pending.push({
@@ -2020,6 +2378,7 @@ await openInstalledPanel(runtime);
     const respond = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
     const parsed = new URL(url, 'http://127.0.0.1');
     if (parsed.pathname === '/dsh-plugin-manager/marketplace/stats') {
+      if (parsed.searchParams.get('downloads') === '1') return respond({ stats: {} });
       statsRequests.push(String(parsed.searchParams.get('urls')).split(','));
       const plan = statsPlan.shift() || { body: {} };
       if (plan.reject) return Promise.reject(new Error('network down'));

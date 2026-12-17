@@ -114,6 +114,14 @@ enum LauncherUpdatePolicy {
         return compareVersions(normalize(currentVersion), normalize(skipped)) != .orderedAscending
     }
 
+    /// 这个版本是否已经弹过提示：后台自动检查同一版本只提示一次（之后只保留
+    /// 菜单行与角标，手动点菜单仍会弹窗），避免每轮检查都弹窗打断用户。
+    /// 比较按版本语义走，`v` 前缀与位数写法差异不影响判断。
+    static func isAnnounced(version: String, lastAnnounced: String?) -> Bool {
+        guard let lastAnnounced, !lastAnnounced.isEmpty else { return false }
+        return compareVersions(normalize(lastAnnounced), normalize(version)) == .orderedSame
+    }
+
     /// Release tag 有的带 `v` 前缀、有的不带；比较前统一去掉，免得同一个版本因为写法
     /// 不同而绕过「跳过」记录（compareVersions 只认数字，带前缀会被当成别的版本）。
     private static func normalize(_ version: String) -> String {
@@ -231,6 +239,20 @@ final class LauncherSettings {
                 defaults.set(newValue, forKey: "skippedLauncherVersion")
             } else {
                 defaults.removeObject(forKey: "skippedLauncherVersion")
+            }
+        }
+    }
+
+    /// 上次已弹过提示的启动器版本：后台自动检查同一版本只提示一次（之后只保留
+    /// 菜单行与角标），手动点菜单仍会弹窗。与 `skippedLauncherVersion` 各管一件事：
+    /// 跳过是「别再提示/亮角标」，这是「已经提示过了，别再重复弹」。
+    var lastAnnouncedLauncherVersion: String? {
+        get { defaults.string(forKey: "lastAnnouncedLauncherVersion") }
+        set {
+            if let newValue, !newValue.isEmpty {
+                defaults.set(newValue, forKey: "lastAnnouncedLauncherVersion")
+            } else {
+                defaults.removeObject(forKey: "lastAnnouncedLauncherVersion")
             }
         }
     }

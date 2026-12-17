@@ -1534,9 +1534,25 @@ body[data-dsh-ui-neutral="1"] .dsh-pm-rail-item.on {
   font-weight: 600;
 }
 
+body[data-dsh-ui-neutral="1"] .dsh-pm-frame {
+  min-width: 0;
+}
+
 body[data-dsh-ui-neutral="1"] .dsh-pm-main {
+  min-width: 0;
   padding: 26px 30px 40px;
   gap: 24px;
+}
+
+@media (max-width: 900px) {
+  body[data-dsh-ui-neutral="1"] .dsh-pm-rail {
+    width: 132px;
+  }
+
+  body[data-dsh-ui-neutral="1"] .dsh-pm-main {
+    padding: 18px 16px 28px;
+    gap: 18px;
+  }
 }
 
 body[data-dsh-ui-neutral="1"] .dsh-pm-row {
@@ -1968,7 +1984,8 @@ body[data-dsh-ui-neutral="1"] {
   background-size: 100% 100%;
   color: var(--dsh-ui-text);
   font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    "Source Han Sans SC", sans-serif);
 }
 
 body[data-dsh-ui-neutral="1"]:not([data-dsh-ui-background]) {
@@ -2651,7 +2668,9 @@ body[data-dsh-ui-neutral="1"] :is(.YDXeBa_projectRow, .YDXeBa_sessionRow) {
   border-radius: 9px;
   font-size: 14px;
   line-height: 22px;
-  padding-inline-start: calc(7px + var(--dsh-workspace-indent, 0px));
+  /* 与宿主 rows/Rows.module.css 同一口径：12px 行内边距 - 3px 绘制内缩 + 层级缩进。
+     旧值写死 7px 会让工作区/会话行比宿主标题行左偏 2px，层级缩进也跟着错位。 */
+  padding-inline-start: calc(var(--dsh-sidebar-row-padding, 12px) - var(--dsh-sidebar-paint-inset, 3px) + var(--dsh-workspace-indent, 0px));
 }
 
 body[data-dsh-ui-neutral="1"] .YDXeBa_sessionRow .YDXeBa_title {

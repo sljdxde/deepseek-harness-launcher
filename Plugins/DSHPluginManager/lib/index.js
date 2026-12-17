@@ -2838,12 +2838,57 @@ export async function cleanupBrokenPlugin(name) {
   return { ok: true };
 }
 
+const MARKET_ARCHIVE_URLS = [
+  'https://codeload.github.com/awesome-dsh-plugin/awesome-dsh-plugin/tar.gz/refs/heads/main',
+  'https://codeload.github.com/awesome-dsh-plugin/awesome-dsh-plugin/tar.gz/refs/heads/master',
+  'https://codeload.github.com/awesome-dsh-plugin/awesome-dsh-plugin/tar.gz/HEAD',
+];
+
+/**
+ * Windows 上没装 Git 时 `git clone` 直接 ENOENT，插件市场会永远刷不出来。
+ * 退回到 Git 自己的 GitHub 归档接口（tar.gz），用系统自带的 tar 解包：
+ * Windows 10 1803+ / macOS / Linux 都有。URL 同样走国内镜像表。
+ */
+async function fetchMarketArchive(dest) {
+  const table = await activeMirrorTable();
+  let lastError = '没有可用的归档地址';
+  for (const url of MARKET_ARCHIVE_URLS) {
+    try {
+      const response = await fetch(mirrorMapURL(url, table), { signal: AbortSignal.timeout(120000) });
+      if (!response.ok) { lastError = `HTTP ${response.status}`; continue; }
+      const archive = join(marketRoot(), `repo-${process.pid}.tar.gz`);
+      await fs.writeFile(archive, Buffer.from(await response.arrayBuffer()));
+      try {
+        await run('tar', ['-xzf', archive, '-C', dest, '--strip-components=1'], { timeout: 180000 });
+      } finally {
+        await fs.rm(archive, { force: true }).catch(() => {});
+      }
+      return;
+    } catch (error) {
+      lastError = String(error?.message || error);
+    }
+  }
+  throw new Error(`市场仓库压缩包下载失败：${lastError}`);
+}
+
 async function refreshMarketRepo() {
   await fs.rm(marketRepoDir(), { recursive: true, force: true });
   await fs.mkdir(marketRoot(), { recursive: true });
   // 国内加速打开时 clone 地址过镜像表（ghfast 前缀代理）。
-  await run('git', ['clone', '--depth', '1', mirrorMapURL(MARKET_REPO_URL, await activeMirrorTable()), marketRepoDir()], { timeout: 300000 });
-  return marketRepoDir();
+  try {
+    await run('git', ['clone', '--depth', '1', mirrorMapURL(MARKET_REPO_URL, await activeMirrorTable()), marketRepoDir()], { timeout: 300000 });
+    return marketRepoDir();
+  } catch (gitError) {
+    // 没装 git（Windows 默认如此）或 clone 失败时，改用 fetch + tar 归档。
+    await fs.rm(marketRepoDir(), { recursive: true, force: true });
+    await fs.mkdir(marketRepoDir(), { recursive: true });
+    try {
+      await fetchMarketArchive(marketRepoDir());
+      return marketRepoDir();
+    } catch (archiveError) {
+      throw new Error(`市场仓库更新失败（git：${String(gitError?.message || gitError)}；归档：${String(archiveError?.message || archiveError)}）`);
+    }
+  }
 }
 
 async function readJsonIfExists(path) {
@@ -3990,6 +4035,8 @@ const SOURCE_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** 内存镜像表缓存：读一次用 10 秒，避免每次网络调用都打一回本地路由。 */
 let mirrorCache = { at: 0, table: null, enabled: false };
 const MIRROR_CACHE_TTL_MS = 10 * 1000;
+/** 本机 dsh 端口：启动器会注入 DSH_PORT；外部实例未注入时回落到 PORT/3080。 */
+const dshLocalPort = () => Number(process.env.DSH_PORT || process.env.PORT) || 3080;
 
 /**
  * 读国内加速状态（短缓存）。镜像插件不存在 / 路由 404 / 请求失败都按「关闭」
@@ -4007,7 +4054,7 @@ export async function readMirrorStateCached(deps = {}) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
-    const response = await doFetch('http://127.0.0.1:' + (process.env.DSH_PORT || '3080') + '/dsh-china-mirror/state', {
+    const response = await doFetch('http://127.0.0.1:' + dshLocalPort() + '/dsh-china-mirror/state', {
       signal: controller.signal, headers: { 'cache-control': 'no-cache' }
     });
     clearTimeout(timer);
@@ -4530,12 +4577,32 @@ export async function queryMarketplace(params = {}) {
   // 分类条按「组」筛选（ui/session/tools/auto/data/other），原始 category 仍可单独用。
   const group = typeof params.group === 'string' && params.group ? params.group : 'all';
   const source = typeof params.source === 'string' && params.source ? params.source : 'all';
-  const sort = params.sort === 'downloads' ? 'downloads' : params.sort === 'newest' ? 'newest' : 'stars';
+  const sort = params.sort === 'downloads' ? 'downloads'
+    : params.sort === 'newest' ? 'newest'
+    : params.sort === 'preference' ? 'preference'
+    : params.sort === 'reverse' ? 'reverse'
+    : 'stars';
   const limit = Math.min(Math.max(Number(params.limit) || MARKET_PAGE_SIZE, 1), MARKET_PAGE_MAX);
   const offset = Math.max(Number(params.offset) || 0, 0);
+  // 推荐流专用：读画像 → 每个插件算一个分数。preference 顺口味、reverse 逆口味，
+  // 普通搜索/榜单的排序完全不受口味影响（用户在「已安装」页看到的顺序不该变）。
+  const preferences = sort === 'preference' || sort === 'reverse' ? await readMarketPreferences() : null;
+  // tasteScores 始终是「顺口味」分（客户端用来显示偏好匹配度）；
+  // orderScores 是本次排序真正用的分（reverse 模式下是反向分）。
+  const tasteScores = preferences
+    ? new Map(all.filter(plugin => plugin && plugin.id).map(plugin => [plugin.id, scoreMarketPlugin(plugin, preferences)]))
+    : null;
+  const orderScores = preferences
+    ? (sort === 'reverse'
+        ? new Map(all.filter(plugin => plugin && plugin.id).map(plugin => [plugin.id, reverseMarketPluginScore(plugin, preferences)]))
+        : tasteScores)
+    : null;
+  // 「不感兴趣」是强负信号：推荐流里直接不再出现这条插件，避免用户反复点。
+  const dislikedIds = preferences ? new Set(Object.keys(preferences.dislikedIds)) : null;
 
   const match = (plugin) => {
     if (!plugin) return false;
+    if (dislikedIds && dislikedIds.has(plugin.id)) return false;
     if (category !== 'all' && normalizeCategory(plugin.category) !== category) return false;
     if (group !== 'all' && marketGroupOf(plugin.category) !== group) return false;
     // 来源筛选：community（awesome-dsh 默认源）| 自定义源 id。官方来源已下线。
@@ -4552,6 +4619,7 @@ export async function queryMarketplace(params = {}) {
   const byDownloads = (a, b) => (b.downloads || 0) - (a.downloads || 0);
   const sortedCompare = sort === 'downloads' ? byDownloads
     : sort === 'newest' ? (a, b) => String(b.addedDate || '').localeCompare(String(a.addedDate || ''))
+    : sort === 'preference' || sort === 'reverse' ? (a, b) => (orderScores.get(b.id) || 0) - (orderScores.get(a.id) || 0)
     : byStars;
   const sorted = filtered.slice().sort(sortedCompare);
 
@@ -4596,13 +4664,16 @@ export async function queryMarketplace(params = {}) {
     allTotal: all.length,
     counts: [...counts].map(([id, count]) => ({ name: id, count, label: marketCategoryLabel(id) })).sort((a, b) => b.count - a.count),
     categories: Array.isArray(index.categories) ? index.categories : [],
-    plugins: sorted.slice(offset, offset + limit),
+    plugins: sorted.slice(offset, offset + limit).map(plugin => (
+      preferences ? { ...plugin, preferenceScore: tasteScores.get(plugin.id) || 0 } : plugin
+    )),
     sections,
     featured,
     topDownloads,
     topStars,
     sources: Array.isArray(index.sources) ? index.sources : [],
     sourceRefresh: index.sourceRefresh ?? null,
+    ...(preferences ? { preferences } : {}),
   };
 }
 
@@ -4652,7 +4723,9 @@ export async function readMarketplaceAggregated() {
 // ---------------------------------------------------------------------------
 
 const LIVE_STATS_FILE = () => join(PLUGIN_MANAGER_DIR(), 'stats-cache.json');
-const LIVE_STATS_VERSION = 1;
+/* v2：下载量口径从 npm「近 30 天」改为「近 7 天」（界面一直标的是 /周）。
+   旧的 v1 缓存里存的是月下载量，读到时直接当空，避免继续显示错数字。 */
+const LIVE_STATS_VERSION = 2;
 /** 一次补查最多多少条：详情只查 1 条，批量留余量但守住请求预算。 */
 export const LIVE_STATS_MAX = 20;
 const LIVE_STATS_CONCURRENCY = 4;
@@ -4735,8 +4808,9 @@ async function readLiveStatsCache(file = LIVE_STATS_FILE()) {
   if (liveStatsMemory.value && liveStatsMemory.file === file && Date.now() - liveStatsMemory.at < 3000) {
     return liveStatsMemory.value;
   }
-  const raw = await readJsonQuiet(file);
-  const entries = raw && typeof raw.entries === 'object' && raw.entries ? raw.entries : {};
+    const raw = await readJsonQuiet(file);
+    const entries = raw && raw.version === LIVE_STATS_VERSION
+      && typeof raw.entries === 'object' && raw.entries ? raw.entries : {};
   const value = { entries };
   liveStatsMemory = { at: Date.now(), value, file };
   return value;
@@ -4750,12 +4824,12 @@ async function writeLiveStatsCache(entries, file) {
   invalidateLiveStatsCache();
 }
 
-/** npm 近 30 天下载量；候选名逐个试，404 说明该名字没有包，换下一个。 */
+/** npm 近 7 天下载量（界面统一标 /周）；候选名逐个试，404 说明该名字没有包，换下一个。 */
 async function fetchNpmDownloads(candidates, timeoutMs, doFetch) {
   for (const name of candidates) {
     // scope 前缀的 @ 保持原样（npm 的接口就是 `/<@scope>/<name>`，编码成 %40 反而不稳）。
     const encoded = name.split('/').map(part => encodeURIComponent(part).replace(/%40/gi, '@')).join('/');
-    const url = `https://api.npmjs.org/downloads/point/last-month/${encoded}`;
+    const url = `https://api.npmjs.org/downloads/point/last-week/${encoded}`;
     const result = await readRemoteJSON(url, timeoutMs, doFetch, payload => payload, 'npm 下载量');
     if (result.error) {
       // 404 是「这个包名不存在」的确定结论：继续试下一个候选名。
@@ -4794,6 +4868,9 @@ export async function loadPluginLiveStats(urls, deps = {}) {
   const list = parseLiveStatsURLs(urls);
   const doFetch = deps.fetch ?? fetch;
   const file = deps.file ?? LIVE_STATS_FILE();
+  // downloadsOnly：只刷 npm 周下载量，不碰 GitHub（列表页一次最多 20 条，
+  // 全量模式会消耗匿名 star 配额；界面上的 /周 数字只需要 npm 这一路）。
+  const downloadsOnly = deps.downloadsOnly === true;
   const cached = await readLiveStatsCache(file);
   const entries = { ...cached.entries };
   const now = Date.now();
@@ -4807,7 +4884,7 @@ export async function loadPluginLiveStats(urls, deps = {}) {
     stats[url] = pickStats(entry);
     // 刚失败过就整条跳过：star 与下载量同源（都靠网络），一起退避。
     if (statsFresh(entry.errorAt, LIVE_STATS_ERROR_TTL_MS, now)) continue;
-    const needStars = !statsFresh(entry.starsAt, LIVE_STATS_STARS_TTL_MS, now);
+    const needStars = !downloadsOnly && !statsFresh(entry.starsAt, LIVE_STATS_STARS_TTL_MS, now);
     const needDownloads = !statsFresh(entry.downloadsAt, LIVE_STATS_DOWNLOADS_TTL_MS, now);
     if (!needStars && !needDownloads) continue;
     pending.push({ url, repoRef, entry, needStars, needDownloads });
@@ -4862,6 +4939,8 @@ const AI_SEARCH_MAX_DESC = 100;
 const AI_SEARCH_MAX_QUERY = 500;
 const AI_SEARCH_MAX_PROMPT = 12000;
 const AI_SEARCH_LIMIT = 5;
+/** 结果太少时用同分类热门补到这个数量（补位条目带「供参考」理由，不冒充模型判断）。 */
+const AI_SEARCH_MIN_RESULTS = 3;
 // 记忆里已验证的模型先单独试，但最多等这么久；超时就把其它模型也并发起来。
 // 实测同一个模型在 22 秒和 60 秒之间浮动，死等会白耗 40 秒。
 const AI_SEARCH_HEDGE_MS = 20000;
@@ -5141,6 +5220,103 @@ export async function writePreferredSearchRoute(route, ms) {
   } catch { return false; }
 }
 
+/**
+ * 推荐流口味画像：存 $DSH_HOME/plugin-manager/preferences.json。
+ * 只存本机，不上云。键是六组语义分类 id（marketGroupOf 产出）或插件 id / 作者名，
+ * 值是累计权重（正=喜欢，负权重也用正数存，方向由键名表达）。写入口按「增量」
+ * 语义处理：客户端传 { likedCategories: { ui: +1 } } 就在现有值上 +1，减到 ≤0 删除。
+ * 这样两个面板同时点喜欢也不会互相覆盖。
+ */
+const PREFERENCES_FILE = () => join(PLUGIN_MANAGER_DIR(), 'preferences.json');
+const PREFERENCE_WEIGHT_KEYS = ['likedCategories', 'dislikedCategories', 'likedAuthors', 'dislikedAuthors', 'likedIds', 'dislikedIds'];
+const PREFERENCE_WEIGHT_MAX = 999;
+
+export function emptyMarketPreferences() {
+  return Object.fromEntries(PREFERENCE_WEIGHT_KEYS.map(key => [key, {}]));
+}
+
+export async function readMarketPreferences() {
+  try {
+    const raw = JSON.parse(await fs.readFile(PREFERENCES_FILE(), 'utf8'));
+    const prefs = emptyMarketPreferences();
+    for (const key of PREFERENCE_WEIGHT_KEYS) {
+      const value = raw?.[key];
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      for (const [id, weight] of Object.entries(value)) {
+        const parsed = Number(weight);
+        if (typeof id !== 'string' || !id || !Number.isFinite(parsed) || parsed <= 0) continue;
+        prefs[key][id.slice(0, 200)] = Math.min(parsed, PREFERENCE_WEIGHT_MAX);
+      }
+    }
+    return prefs;
+  } catch { return emptyMarketPreferences(); }
+}
+
+export async function writeMarketPreferences(patch, { replace = false } = {}) {
+  const next = replace ? emptyMarketPreferences() : await readMarketPreferences();
+  if (patch && typeof patch === 'object' && !Array.isArray(patch)) {
+    for (const key of PREFERENCE_WEIGHT_KEYS) {
+      const value = patch[key];
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      for (const [rawId, rawDelta] of Object.entries(value)) {
+        const id = String(rawId || '').slice(0, 200);
+        const delta = Number(rawDelta);
+        if (!id || !Number.isFinite(delta)) continue;
+        const weight = (next[key][id] || 0) + delta;
+        if (weight <= 0) delete next[key][id];
+        else next[key][id] = Math.min(weight, PREFERENCE_WEIGHT_MAX);
+      }
+    }
+  }
+  const path = PREFERENCES_FILE();
+  await fs.mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp-${process.pid}`;
+  await fs.writeFile(tmp, JSON.stringify(next, null, 2) + '\n', 'utf8');
+  await fs.rename(tmp, path);
+  return next;
+}
+
+/**
+ * 推荐打分：口味画像（六组/作者/具体插件）+ 热度基线。
+ * 线性可解释，负信号比正信号重（不想看的东西再出现比漏掉好内容更伤体验）。
+ * 只在 sort=preference 时参与排序；普通榜单/搜索仍然按热度排。
+ */
+/** 口味画像的加权分（不含热度基线）。 */
+function preferenceBoostOf(plugin, preferences) {
+  const group = marketGroupOf(plugin.category);
+  let value = 0;
+  value += (preferences?.likedCategories?.[group] || 0) * 4;
+  value -= (preferences?.dislikedCategories?.[group] || 0) * 7;
+  value += (preferences?.likedAuthors?.[plugin.author] || 0) * 3;
+  value -= (preferences?.dislikedAuthors?.[plugin.author] || 0) * 6;
+  if (preferences?.likedIds?.[plugin.id]) value += 12;
+  if (preferences?.dislikedIds?.[plugin.id]) value -= 30;
+  return value;
+}
+
+/** 与口味无关的热度基线（星标 / 周下载），保证任何排序下都不把冷门垃圾顶上来。 */
+function heatScoreOf(plugin) {
+  let value = 0;
+  value += Math.min((plugin.stars || 0) / 1200, 2.5);
+  value += Math.min((plugin.downloads || 0) / 5000, 1.5);
+  return value;
+}
+
+/** 顺口味打分：喜欢加权、热度兜底。 */
+export function scoreMarketPlugin(plugin, preferences) {
+  if (!plugin) return 0;
+  return preferenceBoostOf(plugin, preferences) + heatScoreOf(plugin);
+}
+
+/**
+ * 逆口味打分：「换一批」用。把口味权重取反（平时喜欢的排后面），热度仍然加分，
+ * 避免反向批次全是没人用的冷门插件；「不感兴趣」的插件依旧在 query 层被剔除。
+ */
+export function reverseMarketPluginScore(plugin, preferences) {
+  if (!plugin) return 0;
+  return heatScoreOf(plugin) - preferenceBoostOf(plugin, preferences);
+}
+
 export async function resolveSearchRoutes(llm, max = 6) {
   const providers = typeof llm?.listProviders === 'function' ? llm.listProviders() : [];
   const routes = [];
@@ -5234,6 +5410,24 @@ async function streamSearchCompletion(llm, route, prompt, signal, onChunk) {
   return { text, finish };
 }
 
+function toSearchItem(plugin, reason) {
+  return {
+    id: plugin.id,
+    name: plugin.name,
+    repo: plugin.repo,
+    url: plugin.url,
+    author: plugin.author || '',
+    source: plugin.source || 'community',
+    category: plugin.category,
+    group: marketGroupOf(plugin.category),
+    description: plugin.descriptionZh || plugin.descriptionEn || '',
+    downloads: Number(plugin.downloads) || 0,
+    stars: Number(plugin.stars) || 0,
+    version: plugin.version || null,
+    reason: reason || '',
+  };
+}
+
 /** 把候选映射成接口返回的条目。 */
 function searchItems(candidates, picks, fallback) {
   const chosen = fallback
@@ -5242,20 +5436,38 @@ function searchItems(candidates, picks, fallback) {
   return chosen.map(pick => {
     const plugin = candidates[pick.index];
     if (!plugin) return null;
-    return {
-      id: plugin.id,
-      name: plugin.name,
-      repo: plugin.repo,
-      url: plugin.url,
-      category: plugin.category,
-      group: marketGroupOf(plugin.category),
-      description: plugin.descriptionZh || plugin.descriptionEn || '',
-      downloads: Number(plugin.downloads) || 0,
-      stars: Number(plugin.stars) || 0,
-      version: plugin.version || null,
-      reason: pick.why || '',
-    };
+    return toSearchItem(plugin, pick.why);
   }).filter(Boolean);
+}
+
+/**
+ * 结果不足 3 条时补位：先同分类热门，再全库热门。
+ * 补位条目理由明确写「供参考」，不伪装成模型挑出来的强相关结果。
+ */
+function supplementSearchItems(items, all) {
+  if (items.length >= AI_SEARCH_MIN_RESULTS) return items;
+  const chosen = new Set(items.map(item => item.id));
+  const extras = [];
+  const group = items[0]?.group;
+  const byHeat = list => list.slice().sort((a, b) => (b.stars || 0) - (a.stars || 0) || (b.downloads || 0) - (a.downloads || 0));
+  const add = (list, reason) => {
+    for (const plugin of byHeat(list)) {
+      if (!plugin || chosen.has(plugin.id)) continue;
+      chosen.add(plugin.id);
+      extras.push(toSearchItem(plugin, reason));
+      if (items.length + extras.length >= AI_SEARCH_MIN_RESULTS) return;
+    }
+  };
+  if (group) add(all.filter(plugin => plugin && marketGroupOf(plugin.category) === group), '同分类热门，供参考');
+  if (items.length + extras.length < AI_SEARCH_MIN_RESULTS) add(all, '社区热门，供参考');
+  return [...items, ...extras].slice(0, AI_SEARCH_LIMIT);
+}
+
+/** 组装检索结果：模型/关键词挑出的条目 + 不足 3 条时的补位，并如实记录两条数量。 */
+function buildSearchPayload(candidates, all, picks, fallback, meta = {}) {
+  const picked = searchItems(candidates, picks, fallback);
+  const items = supplementSearchItems(picked, all);
+  return { items, picked: picked.length, supplemented: items.length - picked.length, ...meta };
 }
 
 /**
@@ -5280,11 +5492,11 @@ export async function searchPluginsByDescription(options = {}) {
   }
   const llm = options.llm;
   if (!llm) {
-    return { ok: true, items: searchItems(ranked, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '未找到可用模型，按关键词匹配给出结果' };
+    return { ok: true, ...buildSearchPayload(ranked, all, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '未找到可用模型，按关键词匹配给出结果' };
   }
   const routes = await resolveSearchRoutes(llm).catch(() => []);
   if (routes.length === 0) {
-    return { ok: true, items: searchItems(ranked, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '没有已配置的模型，按关键词匹配给出结果' };
+    return { ok: true, ...buildSearchPayload(ranked, all, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '没有已配置的模型，按关键词匹配给出结果' };
   }
   let lastError = '';
   let debugInfo = options.debug ? { routes } : {};
@@ -5306,9 +5518,9 @@ export async function searchPluginsByDescription(options = {}) {
       const picks = parseSearchPicks(outcome.text, ranked.length, ranked);
       if (options.debug) debugInfo = { ...debugInfo, rawText: outcome.text.slice(0, 800), rawLength: outcome.text.length, picks };
       if (picks.length === 0) {
-        return { ok: true, items: searchItems(ranked, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '模型没有挑出相关插件，按关键词匹配给出结果', ...debugInfo };
+        return { ok: true, ...buildSearchPayload(ranked, all, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '模型没有挑出相关插件，按关键词匹配给出结果', ...debugInfo };
       }
-      return { ok: true, items: searchItems(ranked, picks, false), candidates: ranked.length, promptChars: prompt.length, model: route, fallback: false, ...debugInfo };
+      return { ok: true, ...buildSearchPayload(ranked, all, picks, false), candidates: ranked.length, promptChars: prompt.length, model: route, fallback: false, ...debugInfo };
     } catch (error) {
       lastError = String(error?.message || error);
       if (options.debug) debugInfo = { ...debugInfo, lastRouteError: { route, error: lastError } };
@@ -5317,7 +5529,7 @@ export async function searchPluginsByDescription(options = {}) {
     }
   }
   return {
-    ok: true, items: searchItems(ranked, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true,
+    ok: true, ...buildSearchPayload(ranked, all, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true,
     note: `模型检索失败（${lastError || '所有路由都不可用'}），按关键词匹配给出结果`, ...debugInfo,
   };
 }
@@ -5374,7 +5586,7 @@ export async function searchPluginsByDescriptionStream(options = {}) {
   const routes = llm ? await resolveSearchRoutes(llm).catch(() => []) : [];
   if (routes.length === 0) {
     emit('fallback', { reason: llm ? '没有已配置的模型' : '没有模型服务' });
-    const result = { ok: true, items: searchItems(ranked, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '没有已配置的模型，按关键词匹配给出结果' };
+    const result = { ok: true, ...buildSearchPayload(ranked, all, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true, note: '没有已配置的模型，按关键词匹配给出结果' };
     emit('done', result);
     return result;
   }
@@ -5486,7 +5698,7 @@ export async function searchPluginsByDescriptionStream(options = {}) {
     // 而不是碰巧先成功的那个（本机 autoclaw-cn 要 41-46 秒，workbuddy-ai 只要 19 秒）。
     await writePreferredSearchRoute(winner.route, winner.ms);
     emit('preferred', { model: `${winner.route.provider}/${winner.route.model}`, ms: winner.ms });
-    const result = { ok: true, items: searchItems(ranked, winner.picks, false), candidates: ranked.length, promptChars: prompt.length, model: winner.route, fallback: false };
+    const result = { ok: true, ...buildSearchPayload(ranked, all, winner.picks, false), candidates: ranked.length, promptChars: prompt.length, model: winner.route, fallback: false };
     emit('done', result);
     return result;
   }
@@ -5494,7 +5706,7 @@ export async function searchPluginsByDescriptionStream(options = {}) {
 
   emit('fallback', { reason: lastError || '所有路由都不可用' });
   const result = {
-    ok: true, items: searchItems(ranked, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true,
+    ok: true, ...buildSearchPayload(ranked, all, [], true), candidates: ranked.length, promptChars: prompt.length, fallback: true,
     note: `模型检索失败（${lastError || '所有路由都不可用'}），按关键词匹配给出结果`,
   };
   emit('done', result);
@@ -5600,6 +5812,28 @@ export function apply(ctx) {
             }));
           } catch (error) { json(res, 500, { error: String(error?.message || error) }); }
         }}),
+        // 推荐流口味画像：GET 读当前画像；POST save 按「增量」写入（两个面板同时点不互相覆盖）。
+        host.webServer.register({ kind: 'exact', path: '/dsh-plugin-manager/preferences', handler: async (req, res) => {
+          if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }); res.end(); return; }
+          try { json(res, 200, { preferences: await readMarketPreferences() }); }
+          catch (error) { json(res, 500, { error: String(error?.message || error) }); }
+        }}),
+        host.webServer.register({ kind: 'exact', path: '/dsh-plugin-manager/preferences/save', handler: async (req, res) => {
+          if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }); res.end(); return; }
+          try {
+            const value = await body(req);
+            const preferences = await writeMarketPreferences(value);
+            json(res, 200, { preferences });
+          } catch (error) { json(res, 500, { error: String(error?.message || error) }); }
+        }}),
+        // 一键清空口味画像，回到纯热度基线。replace=true 走覆盖写而不是增量。
+        host.webServer.register({ kind: 'exact', path: '/dsh-plugin-manager/preferences/reset', handler: async (req, res) => {
+          if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }); res.end(); return; }
+          try {
+            const preferences = await writeMarketPreferences({}, { replace: true });
+            json(res, 200, { preferences });
+          } catch (error) { json(res, 500, { error: String(error?.message || error) }); }
+        }}),
         // 按需补查条目统计：社区清单里的 star/下载量是快照，新条目常常根本没采到
         // （显示 0）。详情浮窗打开时带 ?urls= 查这一条，服务端查到后落盘缓存，
         // 之后列表查询会直接叠加缓存值。失败只降级不报错。
@@ -5607,7 +5841,9 @@ export function apply(ctx) {
           if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }); res.end(); return; }
           try {
             const url = new URL(req.url || '/', 'http://127.0.0.1');
-            json(res, 200, await loadPluginLiveStats(url.searchParams.get('urls') || ''));
+            json(res, 200, await loadPluginLiveStats(url.searchParams.get('urls') || '', {
+              downloadsOnly: url.searchParams.get('downloads') === '1',
+            }));
           } catch (error) { json(res, 500, { error: String(error?.message || error) }); }
         }}),
         host.webServer.register({ kind: 'exact', path: '/dsh-plugin-manager/refresh', handler: async (req, res) => {
@@ -5704,7 +5940,7 @@ export function apply(ctx) {
           try {
             const value = await body(req);
             if (typeof value?.enabled !== 'boolean') { json(res, 400, { error: '缺少 enabled 布尔值' }); return; }
-            const result = await fetch('http://127.0.0.1:' + (process.env.DSH_PORT || '3080') + '/dsh-china-mirror/enabled', {
+            const result = await fetch('http://127.0.0.1:' + dshLocalPort() + '/dsh-china-mirror/enabled', {
               method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: value.enabled })
             }).then(r => r.json()).catch(() => null);
             if (!result || result.error) {

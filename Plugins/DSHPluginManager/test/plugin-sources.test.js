@@ -288,6 +288,33 @@ serialTest('readMirrorStateCached：镜像插件不可用按关闭；注入 fetc
   resetMirrorCache();
 });
 
+serialTest('readMirrorStateCached：DSH_PORT 未注入时回落到 PORT 再回落 3080', async () => {
+  const previousDsh = process.env.DSH_PORT;
+  const previousPort = process.env.PORT;
+  const seen = [];
+  const fetchImpl = async url => {
+    seen.push(String(url));
+    return { ok: true, status: 200, json: async () => ({ enabled: false, table: null }) };
+  };
+  try {
+    delete process.env.DSH_PORT;
+    process.env.PORT = '4321';
+    resetMirrorCache();
+    await readMirrorStateCached({ fetch: fetchImpl });
+    delete process.env.PORT;
+    resetMirrorCache();
+    await readMirrorStateCached({ fetch: fetchImpl });
+  } finally {
+    if (previousDsh === undefined) delete process.env.DSH_PORT;
+    else process.env.DSH_PORT = previousDsh;
+    if (previousPort === undefined) delete process.env.PORT;
+    else process.env.PORT = previousPort;
+    resetMirrorCache();
+  }
+  assert.equal(seen[0], 'http://127.0.0.1:4321/dsh-china-mirror/state');
+  assert.equal(seen[1], 'http://127.0.0.1:3080/dsh-china-mirror/state');
+});
+
 serialTest('queryMarketplace：服务端分页 + 搜索 + 分类 + 排序 + 榜单', async () => {
   await withTempHome(async (home) => {
     // 直接写市场主索引（模拟已同步过默认源）。
@@ -556,11 +583,15 @@ serialTest('searchPluginsByDescription：模型在预筛候选里挑；无模型
     assert.equal(result.fallback, false);
     assert.equal(result.candidates, 2, '只把命中的 2 个候选给模型');
     assert.ok(result.promptChars < 12000, 'prompt 受控');
-    assert.equal(result.items.length, 1);
+    assert.equal(result.items.length, 3, '模型挑 1 个 + 同分类/热门补 2 个');
+    assert.equal(result.picked, 1);
+    assert.equal(result.supplemented, 2);
     assert.equal(result.items[0].name, 'session-export');
     assert.equal(result.items[0].group, 'session');
     assert.equal(result.items[0].reason, '导出会话正是这个用途');
     assert.equal(result.items[0].downloads, 5200);
+    assert.equal(result.items[1].name, 'session-replay');
+    assert.equal(result.items[1].reason, '同分类热门，供参考');
     assert.ok(seenPrompt.includes('session-export'), '模型确实拿到了候选');
     assert.ok(!seenPrompt.includes('tokenledger'), '无关插件不进上下文');
 
@@ -584,7 +615,7 @@ serialTest('searchPluginsByDescription：模型在预筛候选里挑；无模型
     // （用户描述与插件措辞不同是常态，全落空时更需要一个兜底而不是空列表）。
     const none = await searchPluginsByDescription({ query: '完全无关的词汇xyz', llm });
     assert.equal(none.candidates, 3, '无关键词命中时退回热门候选');
-    assert.equal(none.items.length, 1, '模型在热门候选里挑了 1 个');
+    assert.equal(none.items.length, 3, '模型挑 1 个 + 同分类热门补 2 个');
     assert.equal(none.items[0].name, 'tokenledger', '热门候选按星标降序，tokenledger 星标最高');
   });
 });

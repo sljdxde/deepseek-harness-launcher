@@ -139,6 +139,9 @@ private final class MenuRowView: NSView {
 final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var process: Process?
+    /// 当前受管 dsh 的启动时刻，只用于识别「启动后几秒就 exit 0」的插件启动循环。
+    private var dshStartedAt: Date?
+    private var rapidRestartGuard = RuntimeHealthSupport.RapidRestartGuard()
     private var selectedPort: Int?
     private var state: LauncherState = .stopped
     // Only guards the automatic open that happens when the backend becomes ready.
@@ -156,6 +159,9 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// 插件侧的 `/open` 端点仍由 Windows 托盘使用。
     /// 延迟创建：只有真正打开过一次界面才建窗口。
     private var harnessWindow: HarnessWindowController?
+    /// 用户主动关闭过内置窗口：自动重启不再把它拉起来，避免刚释放的页面
+    /// 又被同一轮重启重新加载。手动打开/点会话提醒会清掉这个状态。
+    private var harnessWindowClosedByUser = false
     private var keyMonitor: Any?
     /// 最近一次应用被激活的时刻：用来区分「Dock 点击把后台应用带到前台」与
     /// 「应用已经在前台、用户再次点 Dock 想收窗口」。两者都可能让窗口变成 key，
@@ -739,6 +745,7 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// （点菜单里的完成提醒走这条路）。实例没在跑时先把目标记进
     /// `pendingSessionId`，启动完成后再跳，不能因为晚了几秒把这次点击丢掉。
     private func openDHLForSession(_ sessionId: String?) {
+        harnessWindowClosedByUser = false
         pendingSessionId = sessionId.flatMap { $0.isEmpty ? nil : $0 }
         if let installWindow = dshInstallWindow {
             openWhenReady = true
@@ -747,7 +754,10 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard state == .running, let port = selectedPort else {
             openWhenReady = true
-            if state == .stopped || state == .failed { start() }
+            if state == .stopped || state == .failed {
+                rapidRestartGuard.reset()
+                start()
+            }
             return
         }
         let target = pendingSessionId
@@ -770,7 +780,12 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// 内置窗口的唯一入口：确保窗口存在/页面属于当前端口，再把它拿到前面。
     ///
     /// `whenShown` 在窗口真正可见之后执行，供调用方在页面加载完成后再做后续动作。
-    private func presentHarnessWindow(port: Int, forceReload: Bool, whenShown: @escaping () -> Void) {
+    private func presentHarnessWindow(
+        port: Int,
+        forceReload: Bool,
+        recreateWebView: Bool = false,
+        whenShown: @escaping () -> Void
+    ) {
         resolveHarnessEntryURL(port: port) { [weak self] url in
             guard let self else { return }
             guard self.state == .running, self.selectedPort == port, let url else {
@@ -785,11 +800,17 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 loadedPort: window.loadedPort,
                 loadedEntryURL: window.loadedEntryURL
             )
+            let shouldRecreate = HarnessWindowSupport.shouldRecreateWebView(
+                restart: recreateWebView,
+                loadedPort: window.loadedPort,
+                loadedEntryURL: window.loadedEntryURL,
+                entryURL: url
+            )
             switch HarnessWindowSupport.action(context: context, entryURL: url, forceReload: forceReload) {
             case .openAndLoad(let entry), .showAndLoad(let entry):
                 // 等页面真正加载完再跑 whenShown：页面还在加载时的后续动作
                 // （历史上是会话命令入队）会被别处残留的浏览器页面抢走。
-                window.show(entryURL: entry, reload: true, whenReady: whenShown)
+                window.show(entryURL: entry, reload: true, recreate: shouldRecreate, whenReady: whenShown)
             case .showOnly:
                 window.show(entryURL: nil, reload: false, whenReady: whenShown)
             case .waitForRuntime:
@@ -803,7 +824,7 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let harnessWindow { return harnessWindow }
         let window = HarnessWindowController(
             logger: { [weak self] message in self?.appendLogString("\(message)\n") },
-            onClose: {}
+            onClose: { [weak self] in self?.harnessWindowClosedByUser = true }
         )
         window.onConnectionFailure = { [weak self] port in
             self?.handleHarnessWindowConnectionFailure(port: port)
@@ -842,12 +863,13 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 主菜单「重新载入 Harness 页面」（⌘R）。只重载页面，不重启 dsh。
     @objc private func reloadHarnessWindow() {
+        harnessWindowClosedByUser = false
         guard state == .running, let port = selectedPort else {
             openDHL()
             return
         }
         if settings.embeddedHarnessWindow {
-            presentHarnessWindow(port: port, forceReload: true) {}
+            presentHarnessWindow(port: port, forceReload: true, recreateWebView: true) {}
         } else {
             openWebPage(on: port)
         }
@@ -870,6 +892,7 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func openBrowserWhenReadyIfNeeded() {
+        let userRequestedOpen = openWhenReady || pendingSessionId != nil
         guard !didAutoOpenBrowser, settings.openBrowserOnReady || openWhenReady || relaunchingAfterRestart else { return }
         didAutoOpenBrowser = true
         openWhenReady = false
@@ -889,11 +912,20 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.setPortMenuTitle("端口：\(port)")
             }
         }
+        guard HarnessWindowSupport.shouldAutoPresentHarness(
+            autoOpenEnabled: settings.openBrowserOnReady,
+            userRequestedOpen: userRequestedOpen,
+            restartTakeover: restartTakeover,
+            closedByUser: harnessWindowClosedByUser
+        ) else {
+            appendLogString("用户已关闭内置窗口，本次不自动打开（可从菜单重新打开）\n")
+            return
+        }
         if settings.embeddedHarnessWindow {
             // 重启接管：forceReload 让窗口用新进程的 token 入口重载，而不是把
             // 旧进程的 401 页面留在眼前。「先退出再打开」的可见反馈由菜单栏
             // 「已重启 ✓」承担，与浏览器路径一致。
-            presentHarnessWindow(port: port, forceReload: restartTakeover) { [weak self] in
+            presentHarnessWindow(port: port, forceReload: restartTakeover, recreateWebView: restartTakeover) { [weak self] in
                 guard let target else { return }
                 self?.requestSessionOpen(sessionId: target, port: port, embeddedOnly: true)
             }
@@ -1327,6 +1359,7 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showInfo(title: "正在安装或更新 Deepseek Harness", message: "请等待当前安装/更新完成后再重启。")
             return
         }
+        rapidRestartGuard.reset()
         setPortMenuTitle("正在重启 Deepseek Harness…")
         // 点击后菜单立即关闭，重启过程（约 4 秒）的反馈只能放在菜单栏本身，
         // 否则用户只看到页面卡一下、无从分辨重启是否发生。
@@ -1514,6 +1547,14 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.applyLauncherUpdateState(announce ? manifest : nil)
                 if !announce {
                     self.appendLogString("启动器 v\(manifest.version) 已被跳过，不改菜单标题与角标\n")
+                }
+                // 后台自动检查（interactive == false）发现新版本也弹窗提示，但同一
+                // 版本只提示一次——之后只保留菜单行 + 角标，手动点菜单仍随时可弹。
+                // 弹过的记在 lastAnnouncedLauncherVersion 上；换成更高版本后再弹。
+                if !interactive && announce
+                    && !LauncherUpdatePolicy.isAnnounced(version: manifest.version, lastAnnounced: self.settings.lastAnnouncedLauncherVersion) {
+                    self.settings.lastAnnouncedLauncherVersion = manifest.version
+                    self.presentUpdate(manifest: manifest)
                 }
                 self.refreshUpdateIndicator()
                 if interactive { self.presentUpdate(manifest: manifest) }
@@ -2154,6 +2195,9 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func launchInstalledDSH(port: Int, executableURL: URL, environment: [String: String]) {
+        var environment = environment
+        // 插件管理器通过 127.0.0.1:$DSH_PORT 读国内加速状态 / 转发开关。
+        environment["DSH_PORT"] = String(port)
         let task = Process(); task.executableURL = executableURL
         let arguments = PluginIsolationSupport.bootArguments(
             port: port,
@@ -2208,6 +2252,8 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.appendLogString("旧实例退出不计入启动失败（当前受管实例已更换）\n")
                     return
                 }
+                let startedAt = self.dshStartedAt
+                self.dshStartedAt = nil
                 self.process = nil
                 self.selectedPort = nil
                 self.authenticatedWebURL = nil
@@ -2216,9 +2262,16 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // 以 exit 0 优雅退出。此时 dsh 处于 running 状态、退出码为 0，不是崩溃，
                 // 启动器应自动拉起新进程，让侧边栏 slot 刷新——而不是弹「进程已退出」。
                 if self.state == .running, terminatedProcess.terminationStatus == 0 {
+                    let now = Date()
+                    let uptime = startedAt.map { now.timeIntervalSince($0) } ?? .greatestFiniteMagnitude
+                    guard self.rapidRestartGuard.recordExit(uptime: uptime, at: now) else {
+                        let seconds = Int(max(0, min(uptime, 9999)))
+                        self.appendLogString("dsh 在启动后 \(seconds) 秒内连续 exit 0，已停止自动拉起（可能是插件启动循环）\n")
+                        self.fail("dsh 连续快速退出，已停止自动重启；这通常会避免反复出现约 2GB 的启动峰值。请查看日志或手动重启。")
+                        return
+                    }
                     self.appendLogString("dsh 收到重启请求（exit 0），正在自动重新启动…\n")
                     self.relaunchingAfterRestart = true
-                    self.openWhenReady = true
                     self.setState(.stopped)
                     self.start()
                     return
@@ -2229,7 +2282,9 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             try task.run()
             process = task; selectedPort = port; didAutoOpenBrowser = false
-            pollUntilReady(port: port, process: task, startedAt: Date())
+            let startedAt = Date()
+            dshStartedAt = startedAt
+            pollUntilReady(port: port, process: task, startedAt: startedAt)
         } catch {
             fail("无法启动 Deepseek Harness：\(error.localizedDescription)")
         }
@@ -2450,9 +2505,10 @@ final class DHLLauncher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.start()
         }
         // 置位放在 stopDHL 之后：它的同步段会先把状态落到 stopped，这里再上闸，
-        // 挡住窗口失败回调与看护节拍同时发起的第二次重启。
+        // 挡住窗口失败回调与看护节拍同时发起的第二次重启。不要顺手置
+        // openWhenReady：那是「用户要求打开」的语义，自动恢复留给
+        // shouldAutoPresentHarness 判断用户是否已经主动关窗。
         runtimeRecoveryInFlight = true
-        openWhenReady = true
         relaunchingAfterRestart = true
     }
 

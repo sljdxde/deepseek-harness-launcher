@@ -66,9 +66,9 @@ async function withTempHome(run) {
 const statsFile = home => join(home, 'plugin-manager', 'stats-cache.json');
 const URL_A = 'https://github.com/o/alpha';
 const URL_B = 'https://github.com/o/beta';
-const NPM_A = 'https://api.npmjs.org/downloads/point/last-month/alpha';
-const NPM_A_SCOPED = 'https://api.npmjs.org/downloads/point/last-month/@o/alpha';
-const NPM_B = 'https://api.npmjs.org/downloads/point/last-month/beta';
+const NPM_A = 'https://api.npmjs.org/downloads/point/last-week/alpha';
+const NPM_A_SCOPED = 'https://api.npmjs.org/downloads/point/last-week/@o/alpha';
+const NPM_B = 'https://api.npmjs.org/downloads/point/last-week/beta';
 const GH_A = 'https://api.github.com/repos/o/alpha';
 const GH_B = 'https://api.github.com/repos/o/beta';
 
@@ -162,7 +162,7 @@ serialTest('loadPluginLiveStats：查到后落盘，第二次直接命中缓存'
     assert.deepEqual(first.stats[URL_A], { stars: 56, downloads: 1679, npm: '@o/alpha' });
     assert.deepEqual(first.stats[URL_B], { stars: 3, downloads: 12, npm: 'beta' });
     const saved = JSON.parse(await readFile(statsFile(home), 'utf8'));
-    assert.equal(saved.version, 1);
+    assert.equal(saved.version, 2);
     assert.equal(saved.entries[URL_A].stars, 56);
     assert.ok(saved.entries[URL_A].starsAt, 'star 要记录抓取时间');
     assert.ok(saved.entries[URL_A].downloadsAt, '下载量要记录抓取时间');
@@ -254,7 +254,7 @@ serialTest('loadPluginLiveStats：过期缓存会重新查', async () => {
     await mkdir(join(home, 'plugin-manager'), { recursive: true });
     const stale = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     await writeFile(statsFile(home), JSON.stringify({
-      version: 1,
+      version: 2,
       entries: { [URL_A]: { stars: 1, starsAt: stale, downloads: 5, downloadsAt: stale, npm: 'alpha' } },
     }), 'utf8');
     const { impl } = fakeFetch({
@@ -264,6 +264,24 @@ serialTest('loadPluginLiveStats：过期缓存会重新查', async () => {
     const result = await loadPluginLiveStats(URL_A, { fetch: impl });
     assert.equal(result.stats[URL_A].stars, 77);
     assert.equal(result.stats[URL_A].downloads, 900);
+  });
+});
+
+serialTest('loadPluginLiveStats：downloadsOnly 只刷 npm 周下载，保留 star', async () => {
+  await withTempHome(async home => {
+    await mkdir(join(home, 'plugin-manager'), { recursive: true });
+    const fresh = new Date().toISOString();
+    await writeFile(statsFile(home), JSON.stringify({
+      version: 2,
+      entries: { [URL_A]: { stars: 56, starsAt: fresh, downloads: 5, downloadsAt: '2000-01-01T00:00:00.000Z', npm: 'alpha' } },
+    }), 'utf8');
+    invalidateLiveStatsCache();
+    const { calls, impl } = fakeFetch({ [NPM_A]: () => respondJSON({ downloads: 176 }) });
+    const result = await loadPluginLiveStats(URL_A, { fetch: impl, downloadsOnly: true });
+    assert.equal(result.stats[URL_A].downloads, 176);
+    assert.equal(result.stats[URL_A].stars, 56, '没有重查 star');
+    assert.ok(calls.every(call => !call.url.includes('api.github.com')), '不请求 GitHub');
+    assert.ok(calls.some(call => call.url.includes('last-week')), '走 npm 周下载口径');
   });
 });
 
@@ -279,7 +297,7 @@ serialTest('loadPluginLiveStats：缓存文件坏掉时当空处理', async () =
     assert.equal(result.stats[URL_A].stars, 2);
     assert.equal(result.stats[URL_A].downloads, 3);
     // 结构合法但没有 entries 也算空
-    await writeFile(statsFile(home), JSON.stringify({ version: 1 }), 'utf8');
+    await writeFile(statsFile(home), JSON.stringify({ version: 2 }), 'utf8');
     invalidateLiveStatsCache();
     const again = await loadPluginLiveStats(URL_A, { fetch: impl });
     assert.equal(again.stats[URL_A].stars, 2);
@@ -332,7 +350,7 @@ serialTest('readMarketplaceAggregated：补查缓存叠加到条目上', async (
     }), 'utf8');
     await mkdir(join(home, 'plugin-manager'), { recursive: true });
     await writeFile(statsFile(home), JSON.stringify({
-      version: 1,
+      version: 2,
       entries: { [URL_A]: { stars: 56, downloads: 1679, npm: 'alpha' } },
     }), 'utf8');
     invalidateLiveStatsCache();
